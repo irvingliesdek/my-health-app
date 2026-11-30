@@ -314,6 +314,12 @@ export default function Today({ day, days, profile, onSave, onFoodsChanged, onDe
           >
             +550 ml
           </button>
+          <button
+            className="btn secondary"
+            onClick={() => patch({ waterMl: (day.waterMl ?? 0) + 500 })}
+          >
+            +500 ml
+          </button>
           <WaterAdd onAdd={(n) => patch({ waterMl: (day.waterMl ?? 0) + n })} />
         </div>
         <p className="note" style={{ marginTop: 10 }}>
