@@ -5,7 +5,7 @@ import { allFoods, putFoods } from '../lib/db'
 import { learnFromDay, searchFoods, type FoodItem } from '../lib/foods'
 import { forecast } from '../lib/forecast'
 import { predictNextWeight } from '../lib/predict'
-import { FITDAYS_VELDEN, parseFitdays, veldNaam, type FitdaysUitslag, type FitdaysVeld } from '../lib/fitdays'
+import { FITDAYS_VELDEN, naKlembord, parseFitdays, veldNaam, type FitdaysUitslag, type FitdaysVeld } from '../lib/fitdays'
 import { AfgeleidChip, Card, NumberField, Scale, TimeField, Toggle } from '../components/inputs'
 import {
   balance,
@@ -1327,20 +1327,19 @@ function WegingPlakken({ onApply }: { onApply: (b: Partial<Body>) => void }) {
   }
 
   const uitKlembord = async () => {
-    setMelding(null)
+    let t: string | null = null
     try {
-      const t = await navigator.clipboard.readText()
-      if (!t.trim()) {
-        setOpen(true)
-        setMelding('Het klembord is leeg. Plak de tekst hieronder.')
-        return
-      }
-      verwerk(t)
+      t = await navigator.clipboard.readText()
     } catch {
-      // geweigerd of niet ondersteund: dan het tekstvak
-      setOpen(true)
-      setMelding('Klembord lezen lukte niet. Plak de tekst hieronder.')
+      // geweigerd of niet ondersteund: naKlembord opent dan het tekstvak
     }
+    const n = naKlembord(t)
+    setMelding(n.melding)
+    setToegepast(new Set())
+    setUitslag(n.uitslag)
+    setTekst(n.tekst)
+    setOpen(n.tekstvak)
+    if (n.uitslag && !n.tekstvak) onApply(n.uitslag.waarden)
   }
 
   const ingevuld = uitslag ? (Object.keys(uitslag.waarden) as FitdaysVeld[]) : []
@@ -1351,7 +1350,7 @@ function WegingPlakken({ onApply }: { onApply: (b: Partial<Body>) => void }) {
       <div className="row">
         {kanKlembord && (
           <button className="btn secondary" onClick={uitKlembord}>
-            Plakken uit klembord
+            Plak uit klembord
           </button>
         )}
         <button

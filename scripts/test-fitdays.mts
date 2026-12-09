@@ -9,7 +9,7 @@
  *
  * Gebruik: npm run test-fitdays
  */
-import { parseFitdays, type FitdaysVeld } from '../src/lib/fitdays'
+import { naKlembord, parseFitdays, type FitdaysVeld } from '../src/lib/fitdays'
 
 let gezakt = 0
 const eis = (wat: string, waar: boolean, extra?: unknown) => {
@@ -178,6 +178,41 @@ eis('Spiersnelheid is geen spiermassa', los('Spiersnelheid\n74,8%').muscleMassKg
   eis('alleen wat er staat; de rest heet niet gevonden', u.nietGevonden.length === 7 && !('fatMassKg' in u.waarden))
 }
 eis('willekeurige tekst levert niets op', Object.keys(parseFitdays('Hallo, dit is geen weging 12 34').waarden).length === 0)
+
+// --- Plak uit klembord ---
+// navigator.clipboard.readText() levert de tekst zoals de bron hem neerzette: een
+// iPhone-opdracht (Tekst uit afbeelding) of Live Text. Regeleinden en spaties
+// kunnen daarbij anders zijn dan bij plakken in het tekstvak.
+{
+  const varianten: [string, (t: string) => string][] = [
+    ['Windows-regeleinden', (t) => t.split('\n').join('\r\n')],
+    ['oude Mac-regeleinden', (t) => t.split('\n').join('\r')],
+    ['Unicode-regelscheiding', (t) => t.split('\n').join('\u2028')],
+    ['harde spatie voor de eenheid', (t) => t.replace(/(\d)(kg|%)/g, '$1\u00a0$2')],
+    ['BOM en lege regels eromheen', (t) => '\ufeff\n\n' + t + '\n\n'],
+  ]
+  for (const [naam, maak] of varianten) {
+    controleer(`klembord, ${naam}, per kaartje`, maak(perKaartje(true)))
+    controleer(`klembord, ${naam}, per rij`, maak(perRij(false)))
+  }
+
+  const goed = naKlembord(perKaartje(false))
+  eis('klembord herkend: tekstvak blijft dicht', !goed.tekstvak && goed.melding == null)
+  eis('klembord herkend: waarden komen mee', goed.uitslag?.waarden.weightKg === 76.15 && goed.uitslag?.waarden.visceralFat === 9.5)
+
+  const geweigerd = naKlembord(null)
+  eis('klembord geweigerd: tekstvak open met uitleg', geweigerd.tekstvak && !!geweigerd.melding && geweigerd.uitslag == null)
+
+  const leeg = naKlembord('  \n ')
+  eis('klembord leeg: tekstvak open met uitleg', leeg.tekstvak && !!leeg.melding?.includes('leeg') && leeg.uitslag == null)
+
+  const anders = naKlembord('Boodschappen: melk, brood')
+  eis(
+    'klembord zonder weging: tekstvak open met de geplakte tekst erin',
+    anders.tekstvak && anders.tekst === 'Boodschappen: melk, brood' && anders.uitslag != null,
+  )
+  eis('klembord zonder weging: niets ingevuld', Object.keys(anders.uitslag?.waarden ?? {}).length === 0)
+}
 
 console.log(gezakt ? `\n${gezakt} test(s) gezakt` : '\nalles ok')
 process.exit(gezakt ? 1 : 0)

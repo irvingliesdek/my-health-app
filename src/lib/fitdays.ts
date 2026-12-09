@@ -355,3 +355,37 @@ export function parseFitdays(tekst: string): FitdaysUitslag {
   )
   return { waarden, tegengehouden, nietGevonden, waarschuwingen }
 }
+
+/**
+ * Wat er na "Plak uit klembord" moet gebeuren. Los van het scherm, zodat het te
+ * testen is. `tekst` is null als het lezen mislukte of geweigerd werd (Safari
+ * vraagt eerst om bevestiging met een "Plak"-bubbel).
+ *
+ * Werd er niets herkend, dan gaat het tekstvak open mét de geplakte tekst: dan
+ * zie je wat er op het klembord stond, in plaats van alleen "niets herkend".
+ */
+export type NaKlembord = {
+  uitslag: FitdaysUitslag | null
+  /** tekstvak openen als terugval */
+  tekstvak: boolean
+  /** wat er in het tekstvak komt te staan */
+  tekst: string
+  melding: string | null
+}
+
+export function naKlembord(tekst: string | null): NaKlembord {
+  if (tekst == null)
+    return {
+      uitslag: null,
+      tekstvak: true,
+      tekst: '',
+      melding: 'Klembord lezen lukte niet of is geweigerd. Plak de tekst hieronder (houd ingedrukt, kies Plak).',
+    }
+  if (!tekst.trim())
+    return { uitslag: null, tekstvak: true, tekst: '', melding: 'Het klembord is leeg. Plak de tekst hieronder.' }
+  const uitslag = parseFitdays(tekst)
+  const herkend = Object.keys(uitslag.waarden).length > 0
+  return herkend
+    ? { uitslag, tekstvak: false, tekst: '', melding: null }
+    : { uitslag, tekstvak: true, tekst, melding: null }
+}
