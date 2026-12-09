@@ -1282,6 +1282,7 @@ textarea {
 
 .food-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 6px 0;
@@ -1338,6 +1339,51 @@ textarea {
 
 .meal-calc label.meal-time input {
   text-align: center;
+}
+
+/* Kaart Water: water, vocht en alcohol onder elkaar. */
+.water-regels {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.water-regels strong {
+  display: inline-block;
+  min-width: 64px;
+}
+
+.water-regels em {
+  display: block;
+  font-style: normal;
+  font-size: 12px;
+  color: var(--grey-600);
+  margin-left: 68px;
+}
+
+/* Mijn items: alcohol-vinkje onder de regel. */
+.food-alcohol {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-basis: 100%;
+  padding-left: 8px;
+  font-size: 12px;
+  color: var(--grey-600);
+}
+
+.food-alcohol input {
+  width: auto;
+  margin: 0;
+}
+
+.food-alcohol button {
+  background: none;
+  border: 0;
+  padding: 0;
+  font-size: 12px;
+  color: var(--grey-600);
+  text-decoration: underline;
 }
 
 /* Zelf een hoeveelheid water optellen, naast de vaste knop. */

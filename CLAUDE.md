@@ -102,6 +102,10 @@ woorden of zonder.
   330 ml)"). Een dag zonder water en zonder drankjes is onbekend, geen 0. Gebruik nooit
   meer kaal `waterMl` voor gemiddelden of doelen.
 - **Vakantiedagen** (`context.holiday`) tellen niet mee in volledigheid.
+- **Water, vocht en alcohol zijn drie dingen.** Water is alleen `day.waterMl` tegen
+  `waterGoalMl`. Vocht is water plus drankjes zonder alcohol (`vochtMl` in derive.ts,
+  de enige plek waar vocht wordt opgeteld) tegen `fluidGoalMl`. Alcohol (`isAlcohol`,
+  `alcoholDag`) telt niet als vocht; een ingevuld `alcohol` wint van de naam.
 - **Dag-na-voetbal** (`naVoetbalDag`) is afgeleid uit gisteren, geen eigen vinkje.
   Een voetbaldag is het vinkje `context.football` óf een gelogde workout van het type
   zaalvoetbal of training. Voetbal en

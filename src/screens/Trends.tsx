@@ -36,9 +36,14 @@ export default function Trends({ days, profile }: { days: DayEntry[]; profile: P
   const burns = scoped.map(burned).filter((b) => b > 0)
   const avgBurn = burns.length ? Math.round(burns.reduce((s, b) => s + b, 0) / burns.length) : null
 
-  // Vocht inclusief drankjes; een dag zonder water en drankjes telt niet mee.
+  // Vocht: water plus drankjes zonder alcohol; een dag zonder water en
+  // drankjes telt niet mee. Water apart: alleen de waterknoppen.
   const waters = scoped.map(vochtMl).filter((w): w is number => w != null)
   const avgWater = waters.length ? Math.round(waters.reduce((s, w) => s + w, 0) / waters.length) : null
+  const alleenWater = scoped.map((d) => d.waterMl).filter((w): w is number => w != null)
+  const avgAlleenWater = alleenWater.length
+    ? Math.round(alleenWater.reduce((s, w) => s + w, 0) / alleenWater.length)
+    : null
 
   const fatMasses = weighIns(scoped)
     .filter((d) => d.body.fatMassKg != null)
@@ -150,7 +155,10 @@ export default function Trends({ days, profile }: { days: DayEntry[]; profile: P
             <div className="k">Vocht</div>
             <div className="v">
               {avgWater ?? '—'}
-              <small>ml/dag, incl. drankjes</small>
+              <small>
+                ml/dag, water + drankjes zonder alcohol
+                {avgAlleenWater != null && ` · alleen water ${avgAlleenWater.toLocaleString('nl-NL')} ml`}
+              </small>
             </div>
           </div>
         </div>

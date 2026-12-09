@@ -1,5 +1,5 @@
 import type { DayEntry, Profile } from '../types'
-import { ageAt, burned, drankMl, intakeKcal, sleepHours, todayISO, vochtMl } from './derive'
+import { ageAt, alcoholDag, burned, drankMl, intakeKcal, sleepHours, todayISO, vochtMl } from './derive'
 
 /**
  * Compacte tekstweergave om in een Claude-gesprek te plakken. Bewust plat en kort:
@@ -13,13 +13,15 @@ export function claudeSummary(days: DayEntry[], profile: Profile): string {
   lines.push('')
   lines.push(
     `Leeftijd ${ageAt(profile, todayISO())}, lengte ${profile.heightM.toFixed(2)} m, ` +
-      `streefgewicht ${profile.targetWeightKg.toFixed(1)} kg, waterdoel ${profile.waterGoalMl} ml.`,
+      `streefgewicht ${profile.targetWeightKg.toFixed(1)} kg, waterdoel ${profile.waterGoalMl} ml (alleen water), ` +
+      `vochtdoel ${profile.fluidGoalMl} ml (water + drankjes zonder alcohol).`,
   )
   lines.push(`Periode: ${scoped[0]?.date ?? '—'} t/m ${scoped[scoped.length - 1]?.date ?? '—'}.`)
   lines.push('')
   lines.push(
     'Kolommen: datum | gewicht kg | vet% | vetmassa kg | watergewicht kg | eiwit% | spiermassa kg | ' +
-      'verbrand kcal | gegeten kcal | balans kcal | vocht ml (water + drankjes) | waarvan drankjes ml | slaap uur | context',
+      'verbrand kcal | gegeten kcal | balans kcal | water ml | vocht ml (water + drankjes zonder alcohol) | ' +
+      'waarvan drankjes ml | alcohol ml | alcohol drankjes | slaap uur | context',
   )
   lines.push('')
 
@@ -52,8 +54,11 @@ export function claudeSummary(days: DayEntry[], profile: Profile): string {
         out || '-',
         inn || '-',
         out && inn ? inn - out : '-',
+        d.waterMl ?? '-',
         vochtMl(d) ?? '-',
         vochtMl(d) != null ? drankMl(d) : '-',
+        alcoholDag(d).drankjes ? alcoholDag(d).ml : '-',
+        alcoholDag(d).drankjes || '-',
         cell(sleepHours(d)),
         context || '-',
       ].join(' | '),

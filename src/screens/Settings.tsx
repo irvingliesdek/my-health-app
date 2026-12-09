@@ -4,7 +4,7 @@ import { emptyDay, normalizeDay } from '../types'
 import { Card, NumberField, TextField } from '../components/inputs'
 import { allFoods, deleteFood, exportAll, getDay, importAll, putDay, putFoods } from '../lib/db'
 import { foodKey, hernoemItem, type FoodItem } from '../lib/foods'
-import { volumeUitNaam } from '../lib/derive'
+import { alcoholBron, alcoholUitNaam, isAlcohol, volumePerPortie, volumeUitNaam } from '../lib/derive'
 import { ageAt, birthDateForAge, shiftISO, todayISO } from '../lib/derive'
 import { PIN_LENGTH, biometricsAvailable, hashPin, registerBiometrics } from '../lib/lock'
 import { claudeSummary } from '../lib/share'
@@ -206,11 +206,18 @@ export default function SettingsScreen({
             onChange={(v) => v && onProfile({ ...profile, strengthGoalWeek: v })}
           />
           <NumberField
-            label="Waterdoel"
+            label="Waterdoel (alleen water)"
             unit="ml"
             step={100}
             value={profile.waterGoalMl}
             onChange={(v) => v && onProfile({ ...profile, waterGoalMl: v })}
+          />
+          <NumberField
+            label="Vochtdoel (water + drankjes)"
+            unit="ml"
+            step={100}
+            value={profile.fluidGoalMl}
+            onChange={(v) => v && onProfile({ ...profile, fluidGoalMl: v })}
           />
           <div className="field">
             <label>Geslacht (voor BMR-schatting)</label>
@@ -232,7 +239,8 @@ export default function SettingsScreen({
         <p className="note" style={{ marginTop: 10 }}>
           Je leeftijd telt vanzelf op zodra je jarig bent — je geboortedag blijft onderwater
           bewaard. Geslacht is alleen nodig voor de basaalverbruik-schatting; zonder invulling
-          wordt die simpelweg niet getoond.
+          wordt die simpelweg niet getoond. Het waterdoel telt alleen wat je met de waterknoppen
+          invult; het vochtdoel telt water plus drankjes, zonder alcohol.
         </p>
       </Card>
 
@@ -367,7 +375,13 @@ function FoodsCard({ onChanged }: { onChanged: () => void }) {
     const next = foods.map((f) => (f.key === key ? { ...f, ...p } : f))
     setFoods(next)
     const gewijzigd = next.find((f) => f.key === key)
-    if (gewijzigd) void putFoods([gewijzigd])
+    return gewijzigd ? putFoods([gewijzigd]) : Promise.resolve()
+  }
+
+  /** Een vinkje is meteen af: eerst lokaal opslaan, dan pas naar de server. */
+  const zetAlcohol = async (key: string, alcohol: boolean | undefined) => {
+    await bewerk(key, { alcohol })
+    onChanged()
   }
 
   const legNaamVast = async (key: string) => {
@@ -394,8 +408,10 @@ function FoodsCard({ onChanged }: { onChanged: () => void }) {
         Alles wat je met een naam en calorieën opslaat komt hier vanzelf in. De drie velden zijn
         calorieën, eiwit in gram en volume in ml; eiwit en volume mogen leeg blijven. Het volume
         telt mee als vocht bij Water. Staat het volume al in de naam, zoals bij 'Bier (blik 330
-        ml)', dan zie je het lichtgrijs in het veld en hoef je niets in te vullen. Typefouten gooi
-        je eruit met het kruisje.
+        ml)', dan zie je het lichtgrijs in het veld en hoef je niets in te vullen. Alcohol telt niet
+        als vocht; of een drankje alcohol is, leidt de app af uit de naam ("Bier", "wijn", maar
+        niet "0.0"). Klopt dat niet, zet het vinkje dan zelf; het staat bij elk item met een
+        volume. Typefouten gooi je eruit met het kruisje.
         Geef je een item de naam van een item dat al bestaat, dan worden ze samengevoegd.
       </p>
 
@@ -468,6 +484,28 @@ function FoodsCard({ onChanged }: { onChanged: () => void }) {
             >
               ×
             </button>
+            {/* Alleen bij drankjes: een item met een volume of dat al als alcohol telt. */}
+            {(volumePerPortie(f) != null || isAlcohol(f) || f.alcohol != null) && (
+              <label className="food-alcohol">
+                <input
+                  type="checkbox"
+                  checked={isAlcohol(f)}
+                  onChange={(e) => void zetAlcohol(f.key, e.target.checked)}
+                />
+                Alcohol
+                {alcoholBron(f) === 'naam' ? (
+                  <span>· uit de naam</span>
+                ) : (
+                  <>
+                    <span>· zelf gezet</span>
+                    {/* Terug naar de naam: het veld leeg maken, niet op false zetten. */}
+                    <button type="button" onClick={() => void zetAlcohol(f.key, undefined)}>
+                      {`naam volgen (${alcoholUitNaam(f.name) ? 'ja' : 'nee'})`}
+                    </button>
+                  </>
+                )}
+              </label>
+            )}
           </div>
         ))}
       </div>

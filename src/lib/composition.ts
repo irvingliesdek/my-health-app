@@ -446,11 +446,11 @@ const glazen = (ml: number) => Math.round(ml / 250)
 function vochtAdvies(days: DayEntry[], profile: Profile, lichaam: Body): Advies[] {
   const uit: Advies[] = []
   const periode = logPeriode(afgeslotenDagen(days))
-  // Vocht inclusief drankjes die je als item logt, niet alleen de waterknoppen.
+  // Vocht: water plus drankjes zonder alcohol, tegen het vochtdoel.
   const gelogd = periode.filter((d) => vochtMl(d) != null)
   if (periode.length < 5) return uit
 
-  const doel = profile.waterGoalMl
+  const doel = profile.fluidGoalMl
   const waarden = gelogd.map((d) => vochtMl(d)!)
   const gem = waarden.length ? gemiddelde(waarden) : 0
   const gehaald = waarden.filter((w) => w >= doel).length
@@ -467,7 +467,7 @@ function vochtAdvies(days: DayEntry[], profile: Profile, lichaam: Body): Advies[
       titel: 'Eerst vollediger loggen, dan pas conclusies',
       tekst: `Je hebt vocht gelogd op ${gelogd.length} van de ${periode.length} dagen. Gemiddeld komt daar ${Math.round(
         gem,
-      ).toLocaleString('nl-NL')} ml uit, inclusief drankjes, maar dat is waarschijnlijk minder dan je werkelijk drinkt: koffie of thee zonder volume bij Mijn items telt niet mee, en een dag zonder water of drankjes telt helemaal niet.${
+      ).toLocaleString('nl-NL')} ml uit, water plus drankjes zonder alcohol, maar dat is waarschijnlijk minder dan je werkelijk drinkt: koffie of thee zonder volume bij Mijn items telt niet mee, en een dag zonder water of drankjes telt helemaal niet.${
         balansOk
           ? ` Je waterpercentage van ${nf(waterPct!, 1)}% zegt dat je vochtbalans gewoon in orde is. Er is dus geen reden om meer te gaan drinken; er is reden om beter bij te houden wat je al drinkt.`
           : ''
@@ -475,8 +475,8 @@ function vochtAdvies(days: DayEntry[], profile: Profile, lichaam: Body): Advies[
     })
   } else if (gehaald === 0 && waarden.length >= 5) {
     uit.push({
-      titel: `Je haalde je waterdoel op geen van de ${waarden.length} gelogde dagen`,
-      tekst: `Gemiddeld ${Math.round(gem).toLocaleString('nl-NL')} ml vocht, inclusief drankjes, tegen een doel van ${doel.toLocaleString(
+      titel: `Je haalde je vochtdoel op geen van de ${waarden.length} gelogde dagen`,
+      tekst: `Gemiddeld ${Math.round(gem).toLocaleString('nl-NL')} ml vocht (water plus drankjes zonder alcohol), tegen een vochtdoel van ${doel.toLocaleString(
         'nl-NL',
       )} ml. Dat gat is ongeveer ${glazen(doel - gem)} glazen per dag. Vaste momenten werken beter dan een voornemen: een glas bij het opstaan, bij elke koffie er één water naast, en een fles op je bureau die je twee keer leegdrinkt.`,
     })
@@ -487,7 +487,7 @@ function vochtAdvies(days: DayEntry[], profile: Profile, lichaam: Body): Advies[
     const gangbaar = Math.round((gewicht * 35) / 100) * 100
     if (doel < gangbaar * 0.8) {
       uit.push({
-        titel: `Je waterdoel staat op ${doel.toLocaleString('nl-NL')} ml, gangbaar is ongeveer ${gangbaar.toLocaleString('nl-NL')}`,
+        titel: `Je vochtdoel staat op ${doel.toLocaleString('nl-NL')} ml, gangbaar is ongeveer ${gangbaar.toLocaleString('nl-NL')}`,
         tekst: `De vuistregel is 35 ml per kilo lichaamsgewicht, dus voor ${nf(
           gewicht,
           1,

@@ -111,13 +111,78 @@ export const volumePerPortie = (m: { name?: string; volumeMl?: number }) =>
 export const mealVolume = (m: { name?: string; volumeMl?: number; qty?: number }) =>
   (volumePerPortie(m) ?? 0) * (m.qty ?? 1)
 
-/** Wat je deze dag als item dronk (Red Bull, bier, koffie met volume), in ml. */
-export const drankMl = (day: DayEntry) => day.meals.reduce((sum, m) => sum + mealVolume(m), 0)
+/* ------------------------------ alcohol ------------------------------ */
 
 /**
- * Al het vocht van een dag: water uit de waterknoppen plus drankjes uit je
- * items. Een dag zonder water en zonder drankjes is onbekend, geen 0 — anders
- * trekt elke lege dag het gemiddelde omlaag alsof je niets dronk.
+ * Alcoholvrije varianten van een alcoholische drank. Die tellen gewoon als
+ * vocht: "Bier 0.0" is geen bier in de zin van deze functie.
+ */
+const ALCOHOLVRIJ = /(?<!\d)0[.,]0(?!\d)|alcoholvrij|alcohol-?free|non-?alcoholic/i
+
+/**
+ * Woorden die een alcoholische drank aanduiden. `wijn` en `bier` mogen achter
+ * een ander woord staan ("huiswijn", "witbier", "biertje"), maar er mag geen
+ * ander woord achter komen: "wijnazijn" en "bierworst" zijn geen drankjes.
+ * De rest moet als los woord beginnen, zodat "begin" geen gin is en
+ * "garnalencocktail" geen cocktail.
+ */
+const ALCOHOL = new RegExp(
+  [
+    '(?:wijn|bier)(?:tje|tjes|en|s)?(?!\\p{L})',
+    '(?<!\\p{L})(?:ros\u00e9|prosecco|champagne|cr\u00e9mant|sangria|gl\u00fchwein)',
+    '(?<!\\p{L})(?:st[e\u00eb]lz|liefmans|hard (?:iced )?tea|hard seltzer)',
+    '(?<!\\p{L})(?:whiske?y|rum|gin|vodka|tequila|jenever|cognac|baco|cava)(?!\\p{L})',
+    '(?<!\\p{L})(?:cider|radler|likeur(?:tje)?|cocktail|aperol|spritz)',
+  ].join('|'),
+  'iu',
+)
+
+/**
+ * Of een naam op een alcoholische drank wijst. Net als het volume gebeurt dit
+ * bij het rekenen, zodat oude dagen meteen goed tellen.
+ */
+export function alcoholUitNaam(naam: string | undefined): boolean {
+  if (!naam) return false
+  const n = naam.normalize('NFC')
+  if (ALCOHOLVRIJ.test(n)) return false
+  return ALCOHOL.test(n)
+}
+
+/** Een ingevuld `alcohol` wint altijd van de naam, in beide richtingen. */
+export const isAlcohol = (m: { name?: string; alcohol?: boolean }) =>
+  m.alcohol != null ? m.alcohol : alcoholUitNaam(m.name)
+
+/** Waar het oordeel vandaan komt, voor de uitleg bij Mijn items. */
+export const alcoholBron = (m: { alcohol?: boolean }): 'zelf' | 'naam' =>
+  m.alcohol != null ? 'zelf' : 'naam'
+
+/**
+ * Wat je deze dag als item dronk en als vocht telt (Red Bull, koffie met
+ * volume), in ml. Alcohol valt erbuiten: dat drijft vocht af, en een glas
+ * wijn levert netto vrijwel niets op.
+ */
+export const drankMl = (day: DayEntry) =>
+  day.meals.reduce((sum, m) => sum + (isAlcohol(m) ? 0 : mealVolume(m)), 0)
+
+/** Alcoholische drankjes van een dag, apart bijgehouden: ml en aantal. */
+export function alcoholDag(day: DayEntry): { ml: number; drankjes: number } {
+  let ml = 0
+  let drankjes = 0
+  for (const m of day.meals) {
+    if (!isAlcohol(m)) continue
+    ml += mealVolume(m)
+    drankjes += m.qty ?? 1
+  }
+  return { ml, drankjes }
+}
+
+/**
+ * Het vocht van een dag: water uit de waterknoppen plus drankjes uit je items,
+ * zonder alcohol. Dit is de enige plek waar vocht wordt opgeteld; trends,
+ * inzichten en de samenvatting gebruiken allemaal deze functie.
+ *
+ * Een dag zonder water en zonder (alcoholvrije) drankjes is onbekend, geen 0 —
+ * anders trekt elke lege dag het gemiddelde omlaag alsof je niets dronk.
  */
 export function vochtMl(day: DayEntry): number | undefined {
   const drank = drankMl(day)

@@ -68,5 +68,14 @@ eis('het lege volume is weg, het ingevulde staat er nog', (() => {
 const item: FoodItem = { key: 'koffie', name: 'Koffie', kcal: 5, proteinG: undefined, volumeMl: undefined, uses: 1, lastUsed: 1 }
 eis('een item zonder volume komt na opschonen door', komtDoor({ koffie: zonderUndefined(item) }) && !komtDoor({ koffie: item }))
 
+// Het alcohol-vinkje terugzetten naar 'volg de naam' maakt het veld leeg.
+const bierItem: FoodItem = { key: 'bier 0.0', name: 'Bier 0.0', kcal: 70, alcohol: undefined, uses: 1, lastUsed: 1 }
+eis('een item met een leeg alcohol-vinkje komt na opschonen door', komtDoor({ b: zonderUndefined(bierItem) }) && !komtDoor({ b: bierItem }))
+const dagMetWijn: DayEntry = {
+  ...emptyDay('2026-12-02'),
+  meals: [{ id: 'w', name: 'Glas rode wijn (150 ml)', kcal: 130, alcohol: undefined }],
+}
+eis('een regel met een leeg alcohol-vinkje komt na opschonen door', komtDoor(zonderUndefined(dagMetWijn)) && !komtDoor(dagMetWijn))
+
 console.log(gezakt === 0 ? '\nAlles goed.' : `\n${gezakt} controle(s) gezakt.`)
 process.exit(gezakt === 0 ? 0 : 1)

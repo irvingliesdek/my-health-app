@@ -15,6 +15,7 @@ import {
   type Dagdeel,
   dayDelta,
   derivedBody,
+  alcoholDag,
   drankMl,
   estimatedBmr,
   fmt,
@@ -305,7 +306,7 @@ export default function Today({ day, days, profile, onSave, onFoodsChanged, onDe
             onChange={(v) => patch({ waterMl: v })}
           />
           <div className="field">
-            <label>Doel</label>
+            <label>Waterdoel</label>
             <input value={`${profile.waterGoalMl} ml`} readOnly />
           </div>
         </div>
@@ -325,7 +326,7 @@ export default function Today({ day, days, profile, onSave, onFoodsChanged, onDe
           <WaterAdd onAdd={(n) => patch({ waterMl: (day.waterMl ?? 0) + n })} />
         </div>
         <p className="note" style={{ marginTop: 10 }}>
-          <WaterTotaal day={day} doel={profile.waterGoalMl} />
+          <WaterTotaal day={day} profile={profile} />
         </p>
       </Card>
 
@@ -582,6 +583,7 @@ function FoodCard({
                 kcal: item.kcal,
                 proteinG: item.proteinG,
                 volumeMl: item.volumeMl,
+                alcohol: item.alcohol,
               })
             }
             onSettled={leer}
@@ -1175,21 +1177,39 @@ function TimeCell({
 const ml = (n: number) => `${Math.round(n).toLocaleString('nl-NL')} ml`
 
 /**
- * Waar je vocht van vandaag vandaan komt. Drankjes die je als item logt (Red
- * Bull, bier, koffie met een volume) tellen mee; het doel rekent met het totaal.
+ * Drie regels: water tegen het waterdoel, vocht (water plus drankjes zonder
+ * alcohol) tegen het vochtdoel, en alcohol apart. Alcohol telt niet als vocht;
+ * die regel staat er alleen als je die dag alcohol logde.
  */
-function WaterTotaal({ day, doel }: { day: DayEntry; doel: number }) {
-  const totaal = vochtMl(day)
-  if (totaal == null) return <>Nog niets gelogd.</>
+function WaterTotaal({ day, profile }: { day: DayEntry; profile: Profile }) {
+  const vocht = vochtMl(day)
   const drank = drankMl(day)
-  const pct = doel > 0 ? `${Math.round((totaal / doel) * 100)}% van je doel.` : ''
-  if (drank === 0) return <>{`${ml(totaal)} water. ${pct}`}</>
+  const alc = alcoholDag(day)
+  const pct = (n: number, doel: number) => (doel > 0 ? ` (${Math.round((n / doel) * 100)}%)` : '')
   return (
-    <>
-      {`${ml(day.waterMl ?? 0)} water + ${ml(drank)} uit drankjes = `}
-      <strong>{ml(totaal)}</strong>
-      {`. ${pct}`}
-    </>
+    <span className="water-regels">
+      <span>
+        <strong>Water</strong>{' '}
+        {day.waterMl != null
+          ? `${ml(day.waterMl)} / ${ml(profile.waterGoalMl)}${pct(day.waterMl, profile.waterGoalMl)}`
+          : `nog niets / ${ml(profile.waterGoalMl)}`}
+      </span>
+      <span>
+        <strong>Vocht</strong>{' '}
+        {vocht != null
+          ? `${ml(vocht)} / ${ml(profile.fluidGoalMl)}${pct(vocht, profile.fluidGoalMl)}`
+          : `nog niets / ${ml(profile.fluidGoalMl)}`}
+        {drank > 0 && <em>{`${ml(day.waterMl ?? 0)} water + ${ml(drank)} uit drankjes zonder alcohol`}</em>}
+      </span>
+      {alc.drankjes > 0 && (
+        <span>
+          <strong>Alcohol</strong>{' '}
+          {`${alc.ml > 0 ? `${ml(alc.ml)}, ` : ''}${alc.drankjes.toLocaleString('nl-NL')} ${
+            alc.drankjes === 1 ? 'drankje' : 'drankjes'
+          }. Telt niet mee als vocht.`}
+        </span>
+      )}
+    </span>
   )
 }
 

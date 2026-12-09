@@ -14,6 +14,11 @@ export type Meal = {
    * ("Bier (blik 330 ml)"), en lukt dat niet, dan telt de regel niet als vocht.
    */
   volumeMl?: number
+  /**
+   * alcoholische drank: telt niet als vocht, wel apart bij alcohol. Leeg
+   * betekent: afleiden uit de naam ("Bier", "Glas rode wijn"; "0.0" niet).
+   */
+  alcohol?: boolean
   /** HH:MM — automatisch gezet bij toevoegen op de dag zelf, aanpasbaar */
   time?: string
 }
@@ -110,7 +115,10 @@ export type Profile = {
   birthDate: ISODate
   heightM: number
   targetWeightKg: number
+  /** alleen water, uit de waterknoppen (`day.waterMl`) */
   waterGoalMl: number
+  /** water plus drankjes zonder alcohol (`vochtMl`) */
+  fluidGoalMl: number
   /** dagelijks caloriedoel voor de voortgangsbalk bij eten en drinken */
   calorieGoalKcal: number
   /** beweegminuten per week */
@@ -179,6 +187,7 @@ export const defaultProfile: Profile = {
   heightM: 1.74,
   targetWeightKg: 74.0,
   waterGoalMl: 2500,
+  fluidGoalMl: 2300,
   calorieGoalKcal: 2000,
   exerciseGoalWeek: 150,
   strengthGoalWeek: 2,

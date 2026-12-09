@@ -317,15 +317,29 @@ function habitInsights(days: DayEntry[], profile: Profile): Insight[] {
   const out: Insight[] = []
 
   const afgerond = afgeslotenDagen(days)
+  // Water (alleen de waterknoppen) tegen het waterdoel.
+  const water = afgerond.map((d) => d.waterMl).filter((w): w is number => w != null)
+  if (water.length >= 5) {
+    const hits = water.filter((w) => w >= profile.waterGoalMl).length
+    const pct = Math.round((hits / water.length) * 100)
+    out.push({
+      tag: pct >= 70 ? 'positive' : 'warning',
+      tagText: 'Water',
+      title: `Waterdoel gehaald op ${hits} van ${water.length} dagen`,
+      body: `Gemiddeld ${Math.round(mean(water)).toLocaleString('nl-NL')} ml water per dag, alleen water; ${pct}% van je dagen op of boven je waterdoel van ${profile.waterGoalMl.toLocaleString('nl-NL')} ml.`,
+    })
+  }
+
+  // Vocht (water plus drankjes zonder alcohol) tegen het vochtdoel.
   const vocht = afgerond.map(vochtMl).filter((w): w is number => w != null)
   if (vocht.length >= 5) {
-    const hits = vocht.filter((w) => w >= profile.waterGoalMl).length
+    const hits = vocht.filter((w) => w >= profile.fluidGoalMl).length
     const pct = Math.round((hits / vocht.length) * 100)
     out.push({
       tag: pct >= 70 ? 'positive' : 'warning',
       tagText: 'Vocht',
-      title: `Doel gehaald op ${hits} van ${vocht.length} dagen`,
-      body: `Gemiddeld ${Math.round(mean(vocht)).toLocaleString('nl-NL')} ml vocht per dag, inclusief drankjes; ${pct}% van je dagen op of boven ${profile.waterGoalMl.toLocaleString('nl-NL')} ml.`,
+      title: `Vochtdoel gehaald op ${hits} van ${vocht.length} dagen`,
+      body: `Gemiddeld ${Math.round(mean(vocht)).toLocaleString('nl-NL')} ml vocht per dag, water plus drankjes zonder alcohol; ${pct}% van je dagen op of boven je vochtdoel van ${profile.fluidGoalMl.toLocaleString('nl-NL')} ml.`,
     })
   }
 
@@ -598,12 +612,13 @@ export function periodeDuiding(
   const water = gelogd.map(vochtMl).filter((w): w is number => w != null)
   if (water.length >= 3) {
     const gem = mean(water)
-    const gehaald = water.filter((w) => w >= profile.waterGoalMl).length
+    const doel = profile.fluidGoalMl
+    const gehaald = water.filter((w) => w >= doel).length
     duidingen.push({
-      titel: `Vocht, inclusief drankjes: gemiddeld ${Math.round(gem).toLocaleString('nl-NL')} ml`,
-      toon: gem >= profile.waterGoalMl * 0.9 ? 'positive' : 'warning',
-      tekst: `Doel gehaald op ${gehaald} van de ${s(water.length, 'gelogde dag', 'gelogde dagen')} (doel ${profile.waterGoalMl.toLocaleString('nl-NL')} ml). ${
-        gem >= profile.waterGoalMl * 0.9
+      titel: `Vocht, water plus drankjes zonder alcohol: gemiddeld ${Math.round(gem).toLocaleString('nl-NL')} ml`,
+      toon: gem >= doel * 0.9 ? 'positive' : 'warning',
+      tekst: `Vochtdoel gehaald op ${gehaald} van de ${s(water.length, 'gelogde dag', 'gelogde dagen')} (vochtdoel ${doel.toLocaleString('nl-NL')} ml). ${
+        gem >= doel * 0.9
           ? 'Genoeg drinken houdt je wegingen ook rustiger: een deel van je dagschommeling is simpelweg vochtbalans.'
           : 'Te weinig drinken maakt je weegschaal grilliger — vocht is verreweg de grootste bron van dagverschillen — en op een zaalvoetbaldag heb je meer nodig dan op een kantoordag.'
       }`,

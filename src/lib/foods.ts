@@ -12,6 +12,8 @@ export type FoodItem = {
    * volume in staat, anders telt het item niet als vocht.
    */
   volumeMl?: number
+  /** alcoholische drank; leeg betekent afleiden uit de naam */
+  alcohol?: boolean
   /** hoe vaak gekozen; bepaalt de volgorde van de suggesties */
   uses: number
   lastUsed: number
@@ -39,6 +41,7 @@ function voegSamen(a: FoodItem, b: FoodItem, key: string): FoodItem {
     key,
     proteinG: recent.proteinG ?? ouder.proteinG,
     volumeMl: recent.volumeMl ?? ouder.volumeMl,
+    alcohol: recent.alcohol ?? ouder.alcohol,
     uses: a.uses + b.uses,
     lastUsed: recent.lastUsed,
   }
@@ -184,6 +187,8 @@ export function learnFromDay(day: DayEntry, known: FoodItem[]): FoodItem[] {
       proteinG: meal.proteinG ?? existing?.proteinG,
       // net als eiwit: alleen overschrijven met een echt ingevuld volume
       volumeMl: meal.volumeMl ?? existing?.volumeMl,
+      // idem: een regel zonder vinkje wist een ingevuld vinkje niet
+      alcohol: meal.alcohol ?? existing?.alcohol,
       uses: (existing?.uses ?? 0) + 1,
       lastUsed: Date.now(),
     })

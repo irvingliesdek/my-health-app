@@ -18,7 +18,7 @@ const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length
 const round = (n: number, step: number) => Math.round(n / step) * step
 
 export type Suggestion = {
-  key: 'calories' | 'water' | 'exercise' | 'strength'
+  key: 'calories' | 'fluid' | 'exercise' | 'strength'
   label: string
   value: number
   unit: string
@@ -130,16 +130,16 @@ export function suggestGoals(alleDagen: DayEntry[], profile: Profile) {
       .filter((w): w is number => w != null)
     const nu =
       vocht.length >= 3
-        ? ` Je drinkt nu gemiddeld ${Math.round(vocht.reduce((a, b) => a + b, 0) / vocht.length).toLocaleString('nl-NL')} ml, inclusief drankjes (over ${vocht.length} dagen).`
+        ? ` Je drinkt nu gemiddeld ${Math.round(vocht.reduce((a, b) => a + b, 0) / vocht.length).toLocaleString('nl-NL')} ml vocht, water plus drankjes zonder alcohol (over ${vocht.length} dagen).`
         : ''
     suggestions.push({
-      key: 'water',
-      label: 'Waterdoel',
+      key: 'fluid',
+      label: 'Vochtdoel',
       value: doel,
       unit: 'ml',
-      current: profile.waterGoalMl,
+      current: profile.fluidGoalMl,
       why:
-        `Ongeveer 35 ml vocht per kilo lichaamsgewicht, inclusief drankjes${opslag ? ', plus 300 ml omdat je vaak 30 minuten of meer beweegt' : ''}.${nu} ` +
+        `Ongeveer 35 ml vocht per kilo lichaamsgewicht, water plus drankjes zonder alcohol${opslag ? ', plus 300 ml omdat je vaak 30 minuten of meer beweegt' : ''}.${nu} ` +
         'Een richtlijn, geen wet — bij warm weer of zware training mag het meer zijn.',
       basis: 'geschat',
     })
