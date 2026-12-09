@@ -12,6 +12,7 @@ import 'fake-indexeddb/auto'
 import * as derive from '../src/lib/derive'
 import { drankMl, mealVolume, volumeUitNaam, vochtMl } from '../src/lib/derive'
 import { periodeDuiding } from '../src/lib/insights'
+import { learnEffects } from '../src/lib/predict'
 import { foodKey, hernoemItem, herstelSleutels, learnFromDay, type FoodItem } from '../src/lib/foods'
 import { defaultProfile, emptyDay, type DayEntry, type Meal } from '../src/types'
 
@@ -105,7 +106,7 @@ const isAlc = (m: Partial<Meal> & { name: string }) =>
 const isGeenAlc = (m: Partial<Meal> & { name: string }) =>
   typeof d.isAlcohol === 'function' ? d.isAlcohol(m) === false : false
 const alc = (day: DayEntry) =>
-  typeof d.alcoholDag === 'function' ? (d.alcoholDag(day) as { ml: number; drankjes: number }) : null
+  typeof d.alcoholDrankjes === 'function' ? (d.alcoholDrankjes(day) as { ml: number; drankjes: number }) : null
 
 for (const naam of [
   'Glas rode wijn (150 ml)',
@@ -167,6 +168,54 @@ eis('samenvoegen houdt het vinkje van de oudere als de recente er geen heeft', s
 
 // Vochtdoel standaard 2300, waterdoel blijft een eigen veld.
 eis('vochtdoel staat standaard op 2300', (defaultProfile as Record<string, unknown>).fluidGoalMl === 2300)
+
+// 8. Alcoholdag (1.28.0): een gelogd alcoholisch drankje zet het vinkje Alcohol
+// vanzelf aan, afgeleid zoals `voetbalDag`. Tot 1.27.0 telde alleen
+// `context.alcohol`, dus een vergeten vinkje haalde de dag uit `learnEffects`.
+const isAlcDag = (day: DayEntry) =>
+  typeof d.alcoholDag === 'function' && d.alcoholDag(day) === true
+const isGeenAlcDag = (day: DayEntry) =>
+  typeof d.alcoholDag === 'function' && d.alcoholDag(day) === false
+eis(
+  'dag met "Glas rode wijn (150 ml)" en zonder vinkje is een alcoholdag',
+  isAlcDag(dag('2026-10-01', { meals: [regel('Glas rode wijn (150 ml)')] })),
+)
+eis(
+  'dag met alleen "Bier 0.0 (blik 330 ml)" is geen alcoholdag',
+  isGeenAlcDag(dag('2026-10-02', { meals: [regel('Bier 0.0 (blik 330 ml)')] })),
+)
+const metVinkje = dag('2026-10-03')
+metVinkje.context = { ...metVinkje.context, alcohol: true }
+eis('dag met het vinkje en zonder drankje is een alcoholdag', isAlcDag(metVinkje))
+eis('lege dag zonder vinkje is geen alcoholdag', isGeenAlcDag(dag('2026-10-04')))
+eis(
+  'bier met alcohol-vinkje uit op de regel is geen alcoholdag',
+  isGeenAlcDag(dag('2026-10-05', { meals: [regel('Bier (blik 330 ml)', { alcohol: false })] })),
+)
+
+// learnEffects: 60 dagen rond 80 kg, elke vijfde dag een glas wijn gelogd
+// zonder vinkje, en de ochtend erna 0,6 kg zwaarder. De factor alcohol moet
+// die dagen zien.
+{
+  const reeks: DayEntry[] = []
+  const start = new Date('2026-06-01T12:00:00Z')
+  for (let i = 0; i < 60; i++) {
+    const datum = new Date(start.getTime() + i * 86400000).toISOString().slice(0, 10)
+    const drinkt = i % 5 === 2
+    const naDrinken = i % 5 === 3
+    // kleine vaste ruis, zodat de regressie een standaardfout heeft
+    const ruis = [0.1, -0.15, 0.05, -0.05, 0.12, -0.08, 0.02][i % 7]
+    const dg = dag(datum, { meals: drinkt ? [regel('Glas rode wijn (150 ml)')] : [] })
+    dg.body = { ...dg.body, weightKg: Math.round((80 + ruis + (naDrinken ? 0.6 : 0)) * 100) / 100 }
+    reeks.push(dg)
+  }
+  const effecten = learnEffects(reeks, reeks[reeks.length - 1].date)
+  const alcEffect = effecten.find((e) => e.key === 'alcohol')
+  eis(
+    `learnEffects ziet een gelogd drankje als alcohol (${alcEffect ? `${alcEffect.kg} kg over ${alcEffect.days} dagen` : 'niet gevonden'})`,
+    alcEffect != null && alcEffect.kg > 0.3 && alcEffect.days >= 10,
+  )
+}
 
 console.log(gezakt === 0 ? '\nAlles goed.' : `\n${gezakt} controle(s) gezakt.`)
 process.exit(gezakt === 0 ? 0 : 1)

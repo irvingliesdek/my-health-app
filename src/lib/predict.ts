@@ -1,5 +1,5 @@
 import type { DayEntry, ISODate } from '../types'
-import { balance, shiftISO, voetbalDag, weighIns } from './derive'
+import { alcoholDag, balance, shiftISO, voetbalDag, weighIns } from './derive'
 
 const KCAL_PER_KG = 7700
 /** Over hoeveel dagen we de lijn door je wegingen leggen. */
@@ -73,7 +73,7 @@ export type Effect = {
 type Dagen = { gisteren: DayEntry; eergisteren?: DayEntry }
 
 const FACTOREN: { key: Effect['key']; label: string; op: (d: Dagen) => boolean }[] = [
-  { key: 'alcohol', label: 'Alcohol', op: (d) => d.gisteren.context.alcohol === true },
+  { key: 'alcohol', label: 'Alcohol', op: (d) => alcoholDag(d.gisteren) },
   { key: 'voetbal', label: 'Zaalvoetbal', op: (d) => voetbalDag(d.gisteren) },
   {
     key: 'naVoetbal',

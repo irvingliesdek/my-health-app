@@ -15,13 +15,14 @@ import {
   type Dagdeel,
   dayDelta,
   derivedBody,
-  alcoholDag,
+  alcoholDrankjes,
   drankMl,
   estimatedBmr,
   fmt,
   formatDate,
   intakeKcal,
   intakeProtein,
+  isAlcohol,
   mealKcal,
   minutesOfDay,
   naVoetbalDag,
@@ -50,6 +51,8 @@ type Props = {
 export default function Today({ day, days, profile, onSave, onFoodsChanged, onDelete }: Props) {
   const patch = (p: Partial<DayEntry>) => onSave({ ...day, ...p })
   const patchBody = (p: Partial<Body>) => onSave({ ...day, body: { ...day.body, ...p } })
+  // Een gelogd alcoholisch drankje zet het vinkje Alcohol vanzelf aan (`alcoholDag`).
+  const alcoholGelogd = day.meals.some((m) => isAlcohol(m))
 
   const intake = intakeKcal(day)
   const bal = balance(day)
@@ -367,11 +370,15 @@ export default function Today({ day, days, profile, onSave, onFoodsChanged, onDe
 
       <Card title="Context">
         <div className="checkline">
-          <Toggle
-            label="Alcohol"
-            on={!!day.context.alcohol}
-            onChange={(v) => patch({ context: { ...day.context, alcohol: v } })}
-          />
+          {alcoholGelogd ? (
+            <AfgeleidChip label="Alcohol" on title="Zet de app zelf: je logde vandaag een alcoholisch drankje" />
+          ) : (
+            <Toggle
+              label="Alcohol"
+              on={!!day.context.alcohol}
+              onChange={(v) => patch({ context: { ...day.context, alcohol: v } })}
+            />
+          )}
           <Toggle
             label="Ziek"
             on={!!day.context.ill}
@@ -405,6 +412,13 @@ export default function Today({ day, days, profile, onSave, onFoodsChanged, onDe
           telt apart mee in wat de app over je weegschaal leert: na een wedstrijd sta je eerst laag
           en de dag erna weer terug.
         </p>
+        {alcoholGelogd && (
+          <p className="note" style={{ marginTop: 6 }}>
+            <strong>Alcohol</strong> staat vanzelf aan omdat je vandaag een alcoholisch drankje
+            logde. Uitzetten doe je door dat drankje te verwijderen. Zonder gelogd drankje is het
+            een gewoon vinkje, voor als je iets dronk maar het niet logde.
+          </p>
+        )}
         <div style={{ marginTop: 12 }}>
           <Scale
             label="Stress (1 laag — 5 hoog)"
@@ -1184,7 +1198,7 @@ const ml = (n: number) => `${Math.round(n).toLocaleString('nl-NL')} ml`
 function WaterTotaal({ day, profile }: { day: DayEntry; profile: Profile }) {
   const vocht = vochtMl(day)
   const drank = drankMl(day)
-  const alc = alcoholDag(day)
+  const alc = alcoholDrankjes(day)
   const pct = (n: number, doel: number) => (doel > 0 ? ` (${Math.round((n / doel) * 100)}%)` : '')
   return (
     <span className="water-regels">

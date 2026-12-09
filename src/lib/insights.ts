@@ -14,6 +14,7 @@ import {
   vochtMl,
   weightTrend,
   workoutMinutes,
+  alcoholDag,
 } from './derive'
 
 export type Insight = {
@@ -404,7 +405,7 @@ function habitInsights(days: DayEntry[], profile: Profile): Insight[] {
   }
 
   // alcohol en de weging van de dag erna
-  const alcoholDays = days.filter((d) => d.context.alcohol)
+  const alcoholDays = days.filter((d) => alcoholDag(d))
   if (alcoholDays.length >= 3) {
     const after: number[] = []
     const normal: number[] = []
@@ -412,7 +413,7 @@ function habitInsights(days: DayEntry[], profile: Profile): Insight[] {
       const w = days[i].body.weightKg
       const prevW = days[i - 1].body.weightKg
       if (w == null || prevW == null || days[i].body.fasted === false) continue
-      ;(days[i - 1].context.alcohol ? after : normal).push(w - prevW)
+      ;(alcoholDag(days[i - 1]) ? after : normal).push(w - prevW)
     }
     if (after.length >= 3 && normal.length >= 3) {
       const diff = mean(after) - mean(normal)

@@ -1,5 +1,5 @@
 import type { DayEntry, Profile } from '../types'
-import { ageAt, alcoholDag, burned, drankMl, intakeKcal, sleepHours, todayISO, vochtMl } from './derive'
+import { ageAt, alcoholDag, alcoholDrankjes, burned, drankMl, intakeKcal, sleepHours, todayISO, vochtMl } from './derive'
 
 /**
  * Compacte tekstweergave om in een Claude-gesprek te plakken. Bewust plat en kort:
@@ -30,7 +30,7 @@ export function claudeSummary(days: DayEntry[], profile: Profile): string {
     const out = burned(d)
     const inn = intakeKcal(d)
     const context = [
-      d.context.alcohol && 'alcohol',
+      alcoholDag(d) && 'alcohol',
       d.context.ill && 'ziek',
       d.context.travel && 'reisdag',
       d.context.stress && `stress ${d.context.stress}/5`,
@@ -57,8 +57,8 @@ export function claudeSummary(days: DayEntry[], profile: Profile): string {
         d.waterMl ?? '-',
         vochtMl(d) ?? '-',
         vochtMl(d) != null ? drankMl(d) : '-',
-        alcoholDag(d).drankjes ? alcoholDag(d).ml : '-',
-        alcoholDag(d).drankjes || '-',
+        alcoholDrankjes(d).drankjes ? alcoholDrankjes(d).ml : '-',
+        alcoholDrankjes(d).drankjes || '-',
         cell(sleepHours(d)),
         context || '-',
       ].join(' | '),

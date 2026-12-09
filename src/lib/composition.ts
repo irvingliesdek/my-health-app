@@ -1,5 +1,5 @@
 import type { Body, DayEntry, ISODate, Profile } from '../types'
-import { afgeslotenDagen, ageAt, derivedBody, logPeriode, voetbalDag, vochtMl, weighIns } from './derive'
+import { afgeslotenDagen, ageAt, alcoholDag, derivedBody, logPeriode, voetbalDag, vochtMl, weighIns } from './derive'
 
 /**
  * Vergelijking van je weging van vanochtend met de vorige, plus wat die
@@ -197,7 +197,7 @@ export function conclusie(
   const vetPct = pak('bodyFatPct')
 
   const oorzaken: string[] = []
-  if (vorigeDag?.context.alcohol) oorzaken.push('je had alcohol gedronken')
+  if (alcoholDag(vorigeDag)) oorzaken.push('je had alcohol gedronken')
   if (voetbalDag(vorigeDag)) oorzaken.push('je had zaalvoetbal')
   else if (vorigeDag?.workouts.length) oorzaken.push('je had getraind')
   if (vorigeDag?.context.travel) oorzaken.push('het was een reisdag')

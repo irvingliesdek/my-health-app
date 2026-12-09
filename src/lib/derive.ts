@@ -165,7 +165,7 @@ export const drankMl = (day: DayEntry) =>
   day.meals.reduce((sum, m) => sum + (isAlcohol(m) ? 0 : mealVolume(m)), 0)
 
 /** Alcoholische drankjes van een dag, apart bijgehouden: ml en aantal. */
-export function alcoholDag(day: DayEntry): { ml: number; drankjes: number } {
+export function alcoholDrankjes(day: DayEntry): { ml: number; drankjes: number } {
   let ml = 0
   let drankjes = 0
   for (const m of day.meals) {
@@ -175,6 +175,19 @@ export function alcoholDag(day: DayEntry): { ml: number; drankjes: number } {
   }
   return { ml, drankjes }
 }
+
+/**
+ * Was dit een alcoholdag? Het vinkje bij Context telt, maar een gelogd
+ * alcoholisch drankje ook (zelfde afleiding als hierboven: `isAlcohol`, dus
+ * "Bier 0.0" en "alcoholvrij" niet). Net als `voetbalDag` wordt dit afgeleid
+ * en niet weggeschreven: dan tellen ook oude dagen mee waarop je een drankje
+ * logde maar het vinkje vergat, en kunnen vinkje en drankjes elkaar niet
+ * tegenspreken.
+ *
+ * Het vinkje blijft nodig voor dagen waarop je wel dronk maar het niet logde.
+ */
+export const alcoholDag = (day: DayEntry | undefined): boolean =>
+  day != null && (day.context.alcohol === true || day.meals.some((m) => isAlcohol(m)))
 
 /**
  * Het vocht van een dag: water uit de waterknoppen plus drankjes uit je items,
