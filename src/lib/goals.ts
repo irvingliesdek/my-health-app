@@ -8,6 +8,7 @@ import {
   wekenSpan,
   sleepHours,
   weighIns,
+  vochtMl,
   weightTrend,
   workoutMinutes,
 } from './derive'
@@ -122,6 +123,15 @@ export function suggestGoals(alleDagen: DayEntry[], profile: Profile) {
     const beweegdagen = gelogd.filter((d) => (d.exerciseMin ?? 0) >= 30).length
     const opslag = beweegdagen / Math.max(gelogd.length, 1) > 0.4 ? 300 : 0
     const doel = round(huidig * 35 + opslag, 100)
+    // Wat je nu drinkt, water en drankjes samen, over afgesloten gelogde dagen.
+    // Het doel zelf volgt uit je gewicht; dit zet het in perspectief.
+    const vocht = logPeriode(afgeslotenDagen(days))
+      .map(vochtMl)
+      .filter((w): w is number => w != null)
+    const nu =
+      vocht.length >= 3
+        ? ` Je drinkt nu gemiddeld ${Math.round(vocht.reduce((a, b) => a + b, 0) / vocht.length).toLocaleString('nl-NL')} ml, inclusief drankjes (over ${vocht.length} dagen).`
+        : ''
     suggestions.push({
       key: 'water',
       label: 'Waterdoel',
@@ -129,7 +139,7 @@ export function suggestGoals(alleDagen: DayEntry[], profile: Profile) {
       unit: 'ml',
       current: profile.waterGoalMl,
       why:
-        `Ongeveer 35 ml per kilo lichaamsgewicht${opslag ? ', plus 300 ml omdat je vaak 30 minuten of meer beweegt' : ''}. ` +
+        `Ongeveer 35 ml vocht per kilo lichaamsgewicht, inclusief drankjes${opslag ? ', plus 300 ml omdat je vaak 30 minuten of meer beweegt' : ''}.${nu} ` +
         'Een richtlijn, geen wet — bij warm weer of zware training mag het meer zijn.',
       basis: 'geschat',
     })

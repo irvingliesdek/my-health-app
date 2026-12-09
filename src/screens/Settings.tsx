@@ -4,6 +4,7 @@ import { emptyDay, normalizeDay } from '../types'
 import { Card, NumberField, TextField } from '../components/inputs'
 import { allFoods, deleteFood, exportAll, getDay, importAll, putDay, putFoods } from '../lib/db'
 import { foodKey, hernoemItem, type FoodItem } from '../lib/foods'
+import { volumeUitNaam } from '../lib/derive'
 import { ageAt, birthDateForAge, shiftISO, todayISO } from '../lib/derive'
 import { PIN_LENGTH, biometricsAvailable, hashPin, registerBiometrics } from '../lib/lock'
 import { claudeSummary } from '../lib/share'
@@ -390,8 +391,11 @@ function FoodsCard({ onChanged }: { onChanged: () => void }) {
   return (
     <Card title={`Mijn items (${foods.length})`}>
       <p className="note" style={{ marginBottom: 12 }}>
-        Alles wat je met een naam en calorieën opslaat komt hier vanzelf in. De twee velden zijn
-        calorieën en eiwit in gram; eiwit mag leeg blijven. Typefouten gooi je eruit met het kruisje.
+        Alles wat je met een naam en calorieën opslaat komt hier vanzelf in. De drie velden zijn
+        calorieën, eiwit in gram en volume in ml; eiwit en volume mogen leeg blijven. Het volume
+        telt mee als vocht bij Water. Staat het volume al in de naam, zoals bij 'Bier (blik 330
+        ml)', dan zie je het lichtgrijs in het veld en hoef je niets in te vullen. Typefouten gooi
+        je eruit met het kruisje.
         Geef je een item de naam van een item dat al bestaat, dan worden ze samengevoegd.
       </p>
 
@@ -434,6 +438,26 @@ function FoodsCard({ onChanged }: { onChanged: () => void }) {
               onChange={(e) => {
                 const cijfers = e.target.value.replace(/\D/g, '')
                 bewerk(f.key, { proteinG: cijfers === '' ? undefined : Number(cijfers) })
+              }}
+              onBlur={onChanged}
+            />
+            <input
+              className="food-protein food-volume"
+              type="text"
+              inputMode="numeric"
+              aria-label="volume in ml"
+              title={
+                f.volumeMl == null && volumeUitNaam(f.name) != null
+                  ? `${volumeUitNaam(f.name)} ml, uit de naam`
+                  : undefined
+              }
+              // Een volume uit de naam staat als placeholder in het veld: je
+              // ziet dat het al meetelt en hoeft niets in te vullen.
+              placeholder={volumeUitNaam(f.name) != null ? `${volumeUitNaam(f.name)}` : 'ml'}
+              value={f.volumeMl ?? ''}
+              onChange={(e) => {
+                const cijfers = e.target.value.replace(/\D/g, '')
+                bewerk(f.key, { volumeMl: cijfers === '' || cijfers === '0' ? undefined : Number(cijfers) })
               }}
               onBlur={onChanged}
             />

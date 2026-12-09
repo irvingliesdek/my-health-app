@@ -1,5 +1,5 @@
 import type { DayEntry, Profile } from '../types'
-import { ageAt, burned, intakeKcal, sleepHours, todayISO } from './derive'
+import { ageAt, burned, drankMl, intakeKcal, sleepHours, todayISO, vochtMl } from './derive'
 
 /**
  * Compacte tekstweergave om in een Claude-gesprek te plakken. Bewust plat en kort:
@@ -19,7 +19,7 @@ export function claudeSummary(days: DayEntry[], profile: Profile): string {
   lines.push('')
   lines.push(
     'Kolommen: datum | gewicht kg | vet% | vetmassa kg | watergewicht kg | eiwit% | spiermassa kg | ' +
-      'verbrand kcal | gegeten kcal | balans kcal | water ml | slaap uur | context',
+      'verbrand kcal | gegeten kcal | balans kcal | vocht ml (water + drankjes) | waarvan drankjes ml | slaap uur | context',
   )
   lines.push('')
 
@@ -52,7 +52,8 @@ export function claudeSummary(days: DayEntry[], profile: Profile): string {
         out || '-',
         inn || '-',
         out && inn ? inn - out : '-',
-        d.waterMl ?? '-',
+        vochtMl(d) ?? '-',
+        vochtMl(d) != null ? drankMl(d) : '-',
         cell(sleepHours(d)),
         context || '-',
       ].join(' | '),

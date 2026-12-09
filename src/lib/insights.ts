@@ -11,6 +11,7 @@ import {
   sleepHours,
   vakantieBlokken,
   weighIns,
+  vochtMl,
   weightTrend,
   workoutMinutes,
 } from './derive'
@@ -316,15 +317,15 @@ function habitInsights(days: DayEntry[], profile: Profile): Insight[] {
   const out: Insight[] = []
 
   const afgerond = afgeslotenDagen(days)
-  const waterDays = afgerond.filter((d) => d.waterMl != null)
-  if (waterDays.length >= 5) {
-    const hits = waterDays.filter((d) => d.waterMl! >= profile.waterGoalMl).length
-    const pct = Math.round((hits / waterDays.length) * 100)
+  const vocht = afgerond.map(vochtMl).filter((w): w is number => w != null)
+  if (vocht.length >= 5) {
+    const hits = vocht.filter((w) => w >= profile.waterGoalMl).length
+    const pct = Math.round((hits / vocht.length) * 100)
     out.push({
       tag: pct >= 70 ? 'positive' : 'warning',
-      tagText: 'Water',
-      title: `Doel gehaald op ${hits} van ${waterDays.length} dagen`,
-      body: `Gemiddeld ${Math.round(mean(waterDays.map((d) => d.waterMl!)))} ml per dag, ${pct}% van je dagen op of boven ${profile.waterGoalMl} ml.`,
+      tagText: 'Vocht',
+      title: `Doel gehaald op ${hits} van ${vocht.length} dagen`,
+      body: `Gemiddeld ${Math.round(mean(vocht)).toLocaleString('nl-NL')} ml vocht per dag, inclusief drankjes; ${pct}% van je dagen op of boven ${profile.waterGoalMl.toLocaleString('nl-NL')} ml.`,
     })
   }
 
@@ -594,12 +595,12 @@ export function periodeDuiding(
   }
 
   // ---------- water ----------
-  const water = gelogd.map((d) => d.waterMl).filter((w): w is number => w != null)
+  const water = gelogd.map(vochtMl).filter((w): w is number => w != null)
   if (water.length >= 3) {
     const gem = mean(water)
     const gehaald = water.filter((w) => w >= profile.waterGoalMl).length
     duidingen.push({
-      titel: `Water: gemiddeld ${Math.round(gem).toLocaleString('nl-NL')} ml`,
+      titel: `Vocht, inclusief drankjes: gemiddeld ${Math.round(gem).toLocaleString('nl-NL')} ml`,
       toon: gem >= profile.waterGoalMl * 0.9 ? 'positive' : 'warning',
       tekst: `Doel gehaald op ${gehaald} van de ${s(water.length, 'gelogde dag', 'gelogde dagen')} (doel ${profile.waterGoalMl.toLocaleString('nl-NL')} ml). ${
         gem >= profile.waterGoalMl * 0.9

@@ -1,5 +1,5 @@
 import type { Body, DayEntry, ISODate, Profile } from '../types'
-import { afgeslotenDagen, ageAt, derivedBody, logPeriode, voetbalDag, weighIns } from './derive'
+import { afgeslotenDagen, ageAt, derivedBody, logPeriode, voetbalDag, vochtMl, weighIns } from './derive'
 
 /**
  * Vergelijking van je weging van vanochtend met de vorige, plus wat die
@@ -446,11 +446,12 @@ const glazen = (ml: number) => Math.round(ml / 250)
 function vochtAdvies(days: DayEntry[], profile: Profile, lichaam: Body): Advies[] {
   const uit: Advies[] = []
   const periode = logPeriode(afgeslotenDagen(days))
-  const gelogd = periode.filter((d) => d.waterMl != null)
+  // Vocht inclusief drankjes die je als item logt, niet alleen de waterknoppen.
+  const gelogd = periode.filter((d) => vochtMl(d) != null)
   if (periode.length < 5) return uit
 
   const doel = profile.waterGoalMl
-  const waarden = gelogd.map((d) => d.waterMl!)
+  const waarden = gelogd.map((d) => vochtMl(d)!)
   const gem = waarden.length ? gemiddelde(waarden) : 0
   const gehaald = waarden.filter((w) => w >= doel).length
   const dekking = gelogd.length / periode.length
@@ -464,9 +465,9 @@ function vochtAdvies(days: DayEntry[], profile: Profile, lichaam: Body): Advies[
   if (dekking < 0.5) {
     uit.push({
       titel: 'Eerst vollediger loggen, dan pas conclusies',
-      tekst: `Je hebt water ingevuld op ${gelogd.length} van de ${periode.length} dagen, en de waardes zijn vrijwel allemaal veelvouden van 550 ml — je logt per fles. Gemiddeld komt daar ${Math.round(
+      tekst: `Je hebt vocht gelogd op ${gelogd.length} van de ${periode.length} dagen. Gemiddeld komt daar ${Math.round(
         gem,
-      ).toLocaleString('nl-NL')} ml uit, maar dat is bijna zeker minder dan je werkelijk drinkt: koffie, thee, melk en het glas bij het eten tellen ook mee en die staan er niet in.${
+      ).toLocaleString('nl-NL')} ml uit, inclusief drankjes, maar dat is waarschijnlijk minder dan je werkelijk drinkt: koffie of thee zonder volume bij Mijn items telt niet mee, en een dag zonder water of drankjes telt helemaal niet.${
         balansOk
           ? ` Je waterpercentage van ${nf(waterPct!, 1)}% zegt dat je vochtbalans gewoon in orde is. Er is dus geen reden om meer te gaan drinken; er is reden om beter bij te houden wat je al drinkt.`
           : ''
@@ -475,7 +476,7 @@ function vochtAdvies(days: DayEntry[], profile: Profile, lichaam: Body): Advies[
   } else if (gehaald === 0 && waarden.length >= 5) {
     uit.push({
       titel: `Je haalde je waterdoel op geen van de ${waarden.length} gelogde dagen`,
-      tekst: `Gemiddeld ${Math.round(gem).toLocaleString('nl-NL')} ml tegen een doel van ${doel.toLocaleString(
+      tekst: `Gemiddeld ${Math.round(gem).toLocaleString('nl-NL')} ml vocht, inclusief drankjes, tegen een doel van ${doel.toLocaleString(
         'nl-NL',
       )} ml. Dat gat is ongeveer ${glazen(doel - gem)} glazen per dag. Vaste momenten werken beter dan een voornemen: een glas bij het opstaan, bij elke koffie er één water naast, en een fles op je bureau die je twee keer leegdrinkt.`,
     })

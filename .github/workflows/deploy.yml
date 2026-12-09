@@ -38,6 +38,7 @@ jobs:
       - run: npm run test-items
       - run: npm run test-firebase
       - run: npm run test-fitdays
+      - run: npm run test-vocht
 
       - run: npm run build
 

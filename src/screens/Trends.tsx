@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { DayEntry, Profile } from '../types'
 import { Card } from '../components/inputs'
-import { balance, burned, nl, signed, sleepHours, trendDelta, weighIns, weightTrend } from '../lib/derive'
+import { balance, burned, nl, signed, sleepHours, trendDelta, vochtMl, weighIns, weightTrend } from '../lib/derive'
 import { backtest, learnEffects } from '../lib/predict'
 import { periodeDuiding } from '../lib/insights'
 
@@ -36,7 +36,8 @@ export default function Trends({ days, profile }: { days: DayEntry[]; profile: P
   const burns = scoped.map(burned).filter((b) => b > 0)
   const avgBurn = burns.length ? Math.round(burns.reduce((s, b) => s + b, 0) / burns.length) : null
 
-  const waters = scoped.map((d) => d.waterMl).filter((w): w is number => w != null)
+  // Vocht inclusief drankjes; een dag zonder water en drankjes telt niet mee.
+  const waters = scoped.map(vochtMl).filter((w): w is number => w != null)
   const avgWater = waters.length ? Math.round(waters.reduce((s, w) => s + w, 0) / waters.length) : null
 
   const fatMasses = weighIns(scoped)
@@ -146,10 +147,10 @@ export default function Trends({ days, profile }: { days: DayEntry[]; profile: P
             </div>
           </div>
           <div className="stat">
-            <div className="k">Water</div>
+            <div className="k">Vocht</div>
             <div className="v">
               {avgWater ?? '—'}
-              <small>ml/dag</small>
+              <small>ml/dag, incl. drankjes</small>
             </div>
           </div>
         </div>

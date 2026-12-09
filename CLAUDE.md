@@ -24,8 +24,8 @@ commitberichten en antwoorden.
   ook de cachenaam van de service worker. Zonder ophoging kan Irving niet zien of hij
   de nieuwe versie heeft.
 - **Voor elke commit:** `npx tsc --noEmit`, `npm run build`, `npm run test-import`,
-  `npm run test-race`, `npm run test-items`, `npm run test-firebase`, `npm run test-fitdays`. De deploy-workflow
-  draait de typecheck en dezelfde vijf tests ook, vóór de build. Faalt er een, dan
+  `npm run test-race`, `npm run test-items`, `npm run test-firebase`, `npm run test-fitdays`, `npm run test-vocht`. De deploy-workflow
+  draait de typecheck en dezelfde zes tests ook, vóór de build. Faalt er een, dan
   stopt de deploy en blijft de vorige versie live. Draai ze toch zelf vooraf: een
   mislukte deploy betekent dat je wijziging niet live staat.
 - **Een bugfix krijgt een test die faalt op het oude gedrag.** Draai hem echt tegen de
@@ -97,6 +97,10 @@ woorden of zonder.
 - **Deel niet door alle dagen in de app.** Er staat een geïmporteerde weeggeschiedenis
   in van honderden dagen zonder eten of training. Gebruik `logPeriode`/`wekenSpan`,
   en zet in de tekst over welke periode gerekend is.
+- **Vocht is water plus drankjes** (`vochtMl`/`drankMl` in `derive.ts`). Een drankje telt
+  via `volumeMl` op de regel of het item, anders via het volume in de naam ("Bier (blik
+  330 ml)"). Een dag zonder water en zonder drankjes is onbekend, geen 0. Gebruik nooit
+  meer kaal `waterMl` voor gemiddelden of doelen.
 - **Vakantiedagen** (`context.holiday`) tellen niet mee in volledigheid.
 - **Dag-na-voetbal** (`naVoetbalDag`) is afgeleid uit gisteren, geen eigen vinkje.
   Een voetbaldag is het vinkje `context.football` óf een gelogde workout van het type

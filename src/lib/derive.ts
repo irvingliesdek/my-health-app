@@ -79,6 +79,52 @@ export const mealKcal = (m: { qty?: number; kcal?: number }) => (m.kcal ?? 0) * 
 export const intakeKcal = (day: DayEntry) =>
   day.meals.reduce((sum, m) => sum + mealKcal(m), 0)
 
+/* ------------------------------- vocht ------------------------------- */
+
+const getal = (t: string) => Number(t.replace(',', '.'))
+
+/**
+ * Het volume dat in een naam staat: "Bier (blik 330 ml)" geeft 330, "Cola
+ * (fles 1,5 l)" geeft 1500, "33 cl" geeft 330. Geen volume in de naam geeft
+ * undefined, en dat is bij eten ("Tosti (2 sneetjes)") precies de bedoeling.
+ *
+ * Dit gebeurt bij het rekenen en niet als migratie: zo tellen ook alle oude
+ * dagen meteen mee, zonder dat er data wordt herschreven.
+ */
+export function volumeUitNaam(naam: string | undefined): number | undefined {
+  if (!naam) return undefined
+  const n = naam.normalize('NFC')
+  // Eenheid moet los staan: "5 lagen" of "2 lekkere" is geen volume.
+  const ml = n.match(/(\d+(?:[.,]\d+)?)\s*ml(?![a-z])/i)
+  const cl = n.match(/(\d+(?:[.,]\d+)?)\s*cl(?![a-z])/i)
+  const l = n.match(/(\d+(?:[.,]\d+)?)\s*(?:l|liter|liters|litre)(?![a-z])/i)
+  const waarde = ml ? getal(ml[1]) : cl ? getal(cl[1]) * 10 : l ? getal(l[1]) * 1000 : NaN
+  // Boven de vijf liter per portie is het geen drankje maar een tikfout.
+  return waarde > 0 && waarde <= 5000 ? Math.round(waarde) : undefined
+}
+
+/** Volume per portie: een ingevuld volume wint altijd van de naam. */
+export const volumePerPortie = (m: { name?: string; volumeMl?: number }) =>
+  m.volumeMl != null && m.volumeMl > 0 ? m.volumeMl : volumeUitNaam(m.name)
+
+/** Vocht van één regel: aantal × volume per portie, net als bij calorieën. */
+export const mealVolume = (m: { name?: string; volumeMl?: number; qty?: number }) =>
+  (volumePerPortie(m) ?? 0) * (m.qty ?? 1)
+
+/** Wat je deze dag als item dronk (Red Bull, bier, koffie met volume), in ml. */
+export const drankMl = (day: DayEntry) => day.meals.reduce((sum, m) => sum + mealVolume(m), 0)
+
+/**
+ * Al het vocht van een dag: water uit de waterknoppen plus drankjes uit je
+ * items. Een dag zonder water en zonder drankjes is onbekend, geen 0 — anders
+ * trekt elke lege dag het gemiddelde omlaag alsof je niets dronk.
+ */
+export function vochtMl(day: DayEntry): number | undefined {
+  const drank = drankMl(day)
+  if (day.waterMl == null && drank === 0) return undefined
+  return (day.waterMl ?? 0) + drank
+}
+
 /** Eiwit telt net als calorieën per portie maal aantal. */
 export const intakeProtein = (day: DayEntry) =>
   day.meals.reduce((sum, m) => sum + (m.proteinG ?? 0) * (m.qty ?? 1), 0)

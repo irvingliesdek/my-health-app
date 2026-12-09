@@ -15,6 +15,7 @@ import {
   type Dagdeel,
   dayDelta,
   derivedBody,
+  drankMl,
   estimatedBmr,
   fmt,
   formatDate,
@@ -29,6 +30,7 @@ import {
   sleepHours,
   todayISO,
   trendDelta,
+  vochtMl,
   weekDays,
   weightWarning,
   workoutKcal,
@@ -323,9 +325,7 @@ export default function Today({ day, days, profile, onSave, onFoodsChanged, onDe
           <WaterAdd onAdd={(n) => patch({ waterMl: (day.waterMl ?? 0) + n })} />
         </div>
         <p className="note" style={{ marginTop: 10 }}>
-          {day.waterMl != null
-            ? `${Math.round((day.waterMl / profile.waterGoalMl) * 100)}% van je doel.`
-            : 'Nog niets gelogd.'}
+          <WaterTotaal day={day} doel={profile.waterGoalMl} />
         </p>
       </Card>
 
@@ -577,7 +577,12 @@ function FoodCard({
             onClose={() => setOpenFor(null)}
             onChange={(name) => update(m.id, { name })}
             onPick={(item) =>
-              update(m.id, { name: item.name, kcal: item.kcal, proteinG: item.proteinG })
+              update(m.id, {
+                name: item.name,
+                kcal: item.kcal,
+                proteinG: item.proteinG,
+                volumeMl: item.volumeMl,
+              })
             }
             onSettled={leer}
           />
@@ -1166,6 +1171,27 @@ function TimeCell({
   )
 }
 
+
+const ml = (n: number) => `${Math.round(n).toLocaleString('nl-NL')} ml`
+
+/**
+ * Waar je vocht van vandaag vandaan komt. Drankjes die je als item logt (Red
+ * Bull, bier, koffie met een volume) tellen mee; het doel rekent met het totaal.
+ */
+function WaterTotaal({ day, doel }: { day: DayEntry; doel: number }) {
+  const totaal = vochtMl(day)
+  if (totaal == null) return <>Nog niets gelogd.</>
+  const drank = drankMl(day)
+  const pct = doel > 0 ? `${Math.round((totaal / doel) * 100)}% van je doel.` : ''
+  if (drank === 0) return <>{`${ml(totaal)} water. ${pct}`}</>
+  return (
+    <>
+      {`${ml(day.waterMl ?? 0)} water + ${ml(drank)} uit drankjes = `}
+      <strong>{ml(totaal)}</strong>
+      {`. ${pct}`}
+    </>
+  )
+}
 
 /** Eigen hoeveelheid water optellen, naast de vaste knop. */
 function WaterAdd({ onAdd }: { onAdd: (ml: number) => void }) {

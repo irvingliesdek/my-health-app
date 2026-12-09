@@ -15,6 +15,7 @@ import { initializeApp } from 'firebase/app'
 import { getDatabase, ref, set } from 'firebase/database'
 import { zonderUndefined } from '../src/lib/firebase'
 import { emptyDay, type DayEntry } from '../src/types'
+import type { FoodItem } from '../src/lib/foods'
 
 const db = getDatabase(initializeApp({ databaseURL: 'https://test-default-rtdb.europe-west1.firebasedatabase.app' }))
 let gezakt = 0
@@ -48,6 +49,24 @@ const schoon = zonderUndefined(dag)
 eis('de maaltijden blijven allebei bewaard', schoon.meals.length === 2)
 eis('ingevulde waarden blijven staan', schoon.meals[1].time === '20:00' && schoon.body.weightKg === 77.1)
 eis('lege velden zijn weg, niet op null gezet', !('time' in schoon.meals[0]) && !('holiday' in schoon.context))
+
+// Een item zonder volume kiezen zet volumeMl op undefined in de maaltijdregel,
+// en een item zonder volume heeft het ook als leeg veld in de itemlijst.
+const dagMetDrank: DayEntry = {
+  ...emptyDay('2026-12-01'),
+  waterMl: 550,
+  meals: [
+    { id: 'c', name: 'Koffie', kcal: 5, proteinG: undefined, volumeMl: undefined },
+    { id: 'd', name: 'Bier (blik 330 ml)', kcal: 140, qty: 2, volumeMl: 330 },
+  ],
+}
+eis('een dag met een leeg volume komt na opschonen door', komtDoor(zonderUndefined(dagMetDrank)))
+eis('het lege volume is weg, het ingevulde staat er nog', (() => {
+  const m = zonderUndefined(dagMetDrank).meals
+  return !('volumeMl' in m[0]) && m[1].volumeMl === 330
+})())
+const item: FoodItem = { key: 'koffie', name: 'Koffie', kcal: 5, proteinG: undefined, volumeMl: undefined, uses: 1, lastUsed: 1 }
+eis('een item zonder volume komt na opschonen door', komtDoor({ koffie: zonderUndefined(item) }) && !komtDoor({ koffie: item }))
 
 console.log(gezakt === 0 ? '\nAlles goed.' : `\n${gezakt} controle(s) gezakt.`)
 process.exit(gezakt === 0 ? 0 : 1)
