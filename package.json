@@ -1,7 +1,7 @@
 {
   "name": "my-health-app",
   "private": true,
-  "version": "1.28.1",
+  "version": "1.29.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -14,7 +14,8 @@
     "test-items": "tsx scripts/test-items.mts",
     "test-firebase": "tsx scripts/test-firebase.mts",
     "test-fitdays": "tsx scripts/test-fitdays.mts",
-    "test-vocht": "tsx scripts/test-vocht.mts"
+    "test-vocht": "tsx scripts/test-vocht.mts",
+    "test-weekrapport": "tsx scripts/test-weekrapport.mts"
   },
   "dependencies": {
     "firebase": "^12.17.0",

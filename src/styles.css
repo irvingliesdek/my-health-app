@@ -1682,3 +1682,16 @@ textarea {
   white-space: normal;
   text-align: left;
 }
+
+/* ---------- weekrapport ---------- */
+
+/* Bladerknoppen in de kaartkop: groot genoeg om met een duim te raken. */
+.week-nav {
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+.week-nav .btn.ghost {
+  padding: 4px 12px;
+  font-size: 20px;
+  line-height: 1;
+}

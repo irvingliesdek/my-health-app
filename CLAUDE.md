@@ -24,8 +24,8 @@ commitberichten en antwoorden.
   ook de cachenaam van de service worker. Zonder ophoging kan Irving niet zien of hij
   de nieuwe versie heeft.
 - **Voor elke commit:** `npx tsc --noEmit`, `npm run build`, `npm run test-import`,
-  `npm run test-race`, `npm run test-items`, `npm run test-firebase`, `npm run test-fitdays`, `npm run test-vocht`. De deploy-workflow
-  draait de typecheck en dezelfde zes tests ook, vóór de build. Faalt er een, dan
+  `npm run test-race`, `npm run test-items`, `npm run test-firebase`, `npm run test-fitdays`, `npm run test-vocht`, `npm run test-weekrapport`. De deploy-workflow
+  draait de typecheck en dezelfde zeven tests ook, vóór de build. Faalt er een, dan
   stopt de deploy en blijft de vorige versie live. Draai ze toch zelf vooraf: een
   mislukte deploy betekent dat je wijziging niet live staat.
 - **Een bugfix krijgt een test die faalt op het oude gedrag.** Draai hem echt tegen de
@@ -64,6 +64,8 @@ woorden of zonder.
 - `src/lib/useCloudSync.ts` en `src/lib/sync.ts`: synchronisatie en samenvoegen.
 - `src/lib/derive.ts`: afgeleide waarden en datums, `weighIns`, `logPeriode`,
   `wekenSpan`, `voetbalDag`, `naVoetbalDag`, `vakantieBlokken`.
+- `src/lib/weekrapport.ts`: de weekkaart bovenaan Inzichten (`weekrapport`), kaart in
+  `src/components/Weekrapport.tsx`.
 - `src/lib/insights.ts`: alle inzichten. `src/lib/predict.ts`: weegvoorspelling,
   `learnEffects`, `backtest`.
 - `src/lib/fitdays.ts`: herkent een geplakte Fitdays-weging (Live Text), `parseFitdays`.

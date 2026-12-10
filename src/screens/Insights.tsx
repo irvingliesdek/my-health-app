@@ -1,5 +1,6 @@
 import type { DayEntry, Profile } from '../types'
 import { Card } from '../components/inputs'
+import WeekrapportKaart from '../components/Weekrapport'
 import { generateInsights } from '../lib/insights'
 import { sleepNote, suggestGoals, type Suggestion } from '../lib/goals'
 import {
@@ -59,17 +60,22 @@ export default function Insights({
 
   if (sections.length === 0) {
     return (
+      <>
+      <WeekrapportKaart days={days} profile={profile} />
       <Card title="Inzichten">
         <p className="note">
           Nog niets te melden. De meeste inzichten hebben minstens vijf gelogde dagen nodig, en de
           verbanden tussen slaap, alcohol en voeding ongeveer acht.
         </p>
       </Card>
+      </>
     )
   }
 
   return (
     <>
+      <WeekrapportKaart days={days} profile={profile} />
+
       {(suggesties.length > 0 || slaap) && (
         <Card title="Voorgestelde doelen">
           {suggesties.map((s) => (
