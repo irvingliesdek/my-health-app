@@ -40,6 +40,7 @@ jobs:
       - run: npm run test-fitdays
       - run: npm run test-vocht
       - run: npm run test-weekrapport
+      - run: npm run test-weekend
 
       - run: npm run build
 

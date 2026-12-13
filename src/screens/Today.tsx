@@ -26,6 +26,7 @@ import {
   mealKcal,
   minutesOfDay,
   naVoetbalDag,
+  weekendDag,
   nowTime,
   nl,
   signed,
@@ -380,21 +381,6 @@ export default function Today({ day, days, profile, onSave, onFoodsChanged, onDe
             />
           )}
           <Toggle
-            label="Ziek"
-            on={!!day.context.ill}
-            onChange={(v) => patch({ context: { ...day.context, ill: v } })}
-          />
-          <Toggle
-            label="Vakantie"
-            on={!!day.context.holiday}
-            onChange={(v) => patch({ context: { ...day.context, holiday: v } })}
-          />
-          <Toggle
-            label="Reisdag"
-            on={!!day.context.travel}
-            onChange={(v) => patch({ context: { ...day.context, travel: v } })}
-          />
-          <Toggle
             label="Voetbal"
             on={!!day.context.football}
             onChange={(v) => patch({ context: { ...day.context, football: v } })}
@@ -404,13 +390,19 @@ export default function Today({ day, days, profile, onSave, onFoodsChanged, onDe
             on={naVoetbalDag(days, day.date)}
             title="Zet de app zelf, op basis van gisteren"
           />
+          <AfgeleidChip
+            label="Weekend"
+            on={weekendDag(day.date)}
+            title="Zet de app zelf: aan op zaterdag en zondag"
+          />
         </div>
         <p className="note" style={{ marginTop: 10 }}>
-          <strong>Dag na voetbal</strong> zet de app zelf — gestippeld, want er valt niets aan te
-          tikken. Hij licht op als je gisteren voetbalde, ook als je vandaag weer speelt: bij twee
-          dagen achter elkaar staan ze allebei aan en tellen hun effecten bij elkaar op. Deze dag
-          telt apart mee in wat de app over je weegschaal leert: na een wedstrijd sta je eerst laag
-          en de dag erna weer terug.
+          <strong>Dag na voetbal</strong> en <strong>Weekend</strong> zet de app zelf — gestippeld,
+          want er valt niets aan te tikken. Dag na voetbal licht op als je gisteren voetbalde, ook
+          als je vandaag weer speelt: bij twee dagen achter elkaar staan ze allebei aan en tellen
+          hun effecten bij elkaar op. Deze dag telt apart mee in wat de app over je weegschaal
+          leert: na een wedstrijd sta je eerst laag en de dag erna weer terug. Weekend staat aan op
+          zaterdag en zondag van de dag die je bekijkt.
         </p>
         {alcoholGelogd && (
           <p className="note" style={{ marginTop: 6 }}>
@@ -437,8 +429,8 @@ export default function Today({ day, days, profile, onSave, onFoodsChanged, onDe
           />
         </div>
         <p className="note" style={{ marginTop: 8 }}>
-          Context verklaart uitschieters achteraf. Alcohol en een reisdag zie je twee dagen later
-          nog terug op de weegschaal — zonder deze vinkjes lijkt dat een onverklaarbare piek.
+          Context verklaart uitschieters achteraf. Alcohol zie je twee dagen later nog
+          terug op de weegschaal — zonder dit vinkje lijkt dat een onverklaarbare piek.
         </p>
       </Card>
 

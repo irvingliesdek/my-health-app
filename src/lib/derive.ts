@@ -513,3 +513,13 @@ export const afgeslotenDagen = (days: DayEntry[], vandaag: ISODate = todayISO())
  */
 export const heleDagVerbranding = (day: DayEntry, bmr: number | null) =>
   (day.restingKcal ?? 0) >= (bmr ? bmr * 0.7 : 800)
+
+/**
+ * Zaterdag of zondag, voor de dag die je bekijkt. Net als weekStart om 12:00
+ * lokale tijd geparsed: new Date('YYYY-MM-DD') is UTC middernacht en valt ten
+ * westen van Greenwich op de vorige dag.
+ */
+export function weekendDag(date: ISODate): boolean {
+  const g = new Date(date + 'T12:00:00').getDay()
+  return g === 0 || g === 6
+}

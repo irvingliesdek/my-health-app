@@ -24,8 +24,8 @@ commitberichten en antwoorden.
   ook de cachenaam van de service worker. Zonder ophoging kan Irving niet zien of hij
   de nieuwe versie heeft.
 - **Voor elke commit:** `npx tsc --noEmit`, `npm run build`, `npm run test-import`,
-  `npm run test-race`, `npm run test-items`, `npm run test-firebase`, `npm run test-fitdays`, `npm run test-vocht`, `npm run test-weekrapport`. De deploy-workflow
-  draait de typecheck en dezelfde zeven tests ook, vóór de build. Faalt er een, dan
+  `npm run test-race`, `npm run test-items`, `npm run test-firebase`, `npm run test-fitdays`, `npm run test-vocht`, `npm run test-weekrapport`, `npm run test-weekend`. De deploy-workflow
+  draait de typecheck en dezelfde tests ook, vóór de build. Faalt er een, dan
   stopt de deploy en blijft de vorige versie live. Draai ze toch zelf vooraf: een
   mislukte deploy betekent dat je wijziging niet live staat.
 - **Een bugfix krijgt een test die faalt op het oude gedrag.** Draai hem echt tegen de
