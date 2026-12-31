@@ -37,8 +37,10 @@ export type BandUitslag = {
   /** de datum die in de tekst staat */
   datum?: ISODate
   nietGevonden: BandVeld[]
-  waarschuwingen: string[]
+  /** alleen bij velden die leeg bleven; nooit bij een ingevuld veld */
+  waarschuwingen: BandWaarschuwing[]
 }
+export type BandWaarschuwing = { veld: BandVeld; tekst: string }
 
 /** 6,41667 → "6 uur 25 min" */
 export function duurTekst(uren: number): string {
@@ -140,10 +142,14 @@ const BIJ_SCORE = new Set([
 
 export function parseMiFitness(invoer: string): BandUitslag {
   const waarden: BandWaarden = {}
-  const waarschuwingen: string[] = []
-  const twijfel = (tekst: string) => {
-    if (!waarschuwingen.includes(tekst)) waarschuwingen.push(tekst)
+  const waarschuwingen: BandWaarschuwing[] = []
+  const twijfel = (veld: BandVeld, tekst: string) => {
+    if (!waarschuwingen.some((w) => w.tekst === tekst)) waarschuwingen.push({ veld, tekst })
   }
+  // Twijfel over opgestaan wordt pas onderaan gewogen: een andere plek op het
+  // scherm (de grafiek) kan uitsluitsel geven. `opties` zijn de tijden waar het
+  // tussen ging.
+  const wakeTwijfel: { tekst: string; opties: number[] }[] = []
 
   // ---------- opschonen; posities blijven gelijk, zodat volgorde telt ----------
   let s = kaal(invoer)
@@ -238,8 +244,8 @@ export function parseMiFitness(invoer: string): BandUitslag {
   const SOORT: Record<LabelSoort, Soort> = {
     time: 'duur', asleep: 'klok', deep: 'pct', efficiency: 'pct', wakeups: 'keer', wake: 'klok',
   }
-  const NAAM: Record<LabelSoort, string> = {
-    time: 'Slaapduur', asleep: 'In slaap gevallen', deep: 'Diepe slaap', efficiency: '', wakeups: 'Wakker', wake: 'Opgestaan',
+  const VELD: Record<LabelSoort, BandVeld | null> = {
+    time: 'hours', asleep: 'asleep', deep: 'deepPct', efficiency: null, wakeups: 'awakenings', wake: 'wake',
   }
   for (const t of na) {
     if (t.t === 'waarde') wacht.push(t)
@@ -249,7 +255,11 @@ export function parseMiFitness(invoer: string): BandUitslag {
         w.soort === SOORT[t.label] &&
         // Diepe slaap boven 60% bestaat niet; dat is dan de efficiëntie.
         (t.label !== 'deep' || w.waarde <= 60) &&
-        (t.label !== 'efficiency' || w.waarde > 60),
+        (t.label !== 'efficiency' || w.waarde > 60) &&
+        // De inslaaptijd staat twee keer op het scherm: in het raster en onder de
+        // grafiek. Die tweede blijft in de wachtlijst staan, maar is nooit het
+        // moment van opstaan.
+        (t.label !== 'wake' || w.waarde !== gevonden.asleep),
     )
     if (past.length === 0) {
       // Kloktijd op dezelfde regel achter het label: "Woke up 07:13".
@@ -263,7 +273,10 @@ export function parseMiFitness(invoer: string): BandUitslag {
     }
     gezien.add(t.label)
     if (new Set(past.map((w) => w.waarde)).size > 1) {
-      if (NAAM[t.label]) twijfel(`${NAAM[t.label]}: meer dan één waarde past hierbij, niet ingevuld.`)
+      const veld = VELD[t.label]
+      const tekst = veld && `${bandVeldNaam(veld)}: meer dan één waarde past hierbij, niet ingevuld.`
+      if (veld === 'wake') wakeTwijfel.push({ tekst: tekst!, opties: past.map((w) => w.waarde) })
+      else if (veld) twijfel(veld, tekst!)
       continue
     }
     gevonden[t.label] = past[0].waarde
@@ -280,15 +293,15 @@ export function parseMiFitness(invoer: string): BandUitslag {
   let duur = gevonden.time
   if (duur != null && Number.isNaN(duur)) duur = undefined
   if (duur != null && onder != null && !Number.isNaN(onder) && onder !== duur) {
-    twijfel(`Slaapduur: twee verschillende waarden (${duurTekst(duur / 60)} en ${duurTekst(onder / 60)}), niet ingevuld.`)
+    twijfel('hours', `Slaapduur: twee verschillende waarden (${duurTekst(duur / 60)} en ${duurTekst(onder / 60)}), niet ingevuld.`)
     duur = undefined
   } else if (duur == null && !gezien.has('time') && onder != null && !Number.isNaN(onder)) {
     duur = onder
   } else if (duur == null && (gezien.has('time') || Number.isNaN(onder))) {
-    twijfel('Slaapduur is maar half leesbaar, niet ingevuld.')
+    twijfel('hours', 'Slaapduur is maar half leesbaar, niet ingevuld.')
   }
   if (duur != null && (duur < 10 || duur > 16 * 60)) {
-    twijfel(`Slaapduur ${duurTekst(duur / 60)} kan niet kloppen, niet ingevuld.`)
+    twijfel('hours', `Slaapduur ${duurTekst(duur / 60)} kan niet kloppen, niet ingevuld.`)
     duur = undefined
   }
   if (duur != null) waarden.hours = Math.round((duur / 60) * 1e5) / 1e5
@@ -297,7 +310,7 @@ export function parseMiFitness(invoer: string): BandUitslag {
   if (gevonden.deep != null) waarden.deepPct = gevonden.deep
   if (gevonden.wakeups != null) {
     if (gevonden.wakeups <= 50) waarden.awakenings = gevonden.wakeups
-    else twijfel(`Wakker ${gevonden.wakeups} keer kan niet kloppen, niet ingevuld.`)
+    else twijfel('awakenings', `Wakker ${gevonden.wakeups} keer kan niet kloppen, niet ingevuld.`)
   }
 
   // ---------- opgestaan: alleen een tijd die er echt staat ----------
@@ -311,13 +324,21 @@ export function parseMiFitness(invoer: string): BandUitslag {
   const kandidaten: number[] = []
   if (gevonden.wake != null) {
     if (inslaap == null ? true : past(inslaap, gevonden.wake)) kandidaten.push(gevonden.wake)
-    else twijfel(`Opgestaan ${hhmm(gevonden.wake)} past niet bij de rest, niet ingevuld.`)
+    else
+      wakeTwijfel.push({
+        tekst: `Opgestaan ${hhmm(gevonden.wake)} past niet bij de rest, niet ingevuld.`,
+        opties: [gevonden.wake],
+      })
   }
   for (const t of na) {
     if (t.t !== 'bereik') continue
     const klopt = inslaap != null ? t.van === inslaap && past(t.van, t.tot) : duur != null && past(t.van, t.tot)
     if (klopt) kandidaten.push(t.tot)
-    else twijfel(`Opgestaan: "${hhmm(t.van)} - ${hhmm(t.tot)}" past niet bij de rest, niet ingevuld.`)
+    else
+      wakeTwijfel.push({
+        tekst: `Opgestaan: "${hhmm(t.van)} - ${hhmm(t.tot)}" past niet bij de rest, niet ingevuld.`,
+        opties: [t.tot],
+      })
   }
   // Begin- en eindtijd los onder de grafiek: precies twee tijden, en de eerste
   // is het inslaapmoment. Staan er meer, dan zijn het uurstreepjes.
@@ -328,8 +349,11 @@ export function parseMiFitness(invoer: string): BandUitslag {
     if (los.length === 2 && los[0].waarde === inslaap && past(inslaap, los[1].waarde)) kandidaten.push(los[1].waarde)
   }
   const wakker = [...new Set(kandidaten)]
-  if (wakker.length === 1) waarden.wake = hhmm(wakker[0])
-  else if (wakker.length > 1) twijfel(`Opgestaan: twee tijden gevonden (${wakker.map(hhmm).join(' en ')}), niet ingevuld.`)
+  // Invullen mag alleen als geen enkele andere plek iets anders zegt. Anders blijft
+  // het veld leeg mét melding: "niet ingevuld" bij een ingevuld veld is onzin.
+  if (wakker.length === 1 && wakeTwijfel.every((t) => t.opties.includes(wakker[0]))) waarden.wake = hhmm(wakker[0])
+  else for (const t of wakeTwijfel) twijfel('wake', t.tekst)
+  if (wakker.length > 1) twijfel('wake', `Opgestaan: twee tijden gevonden (${wakker.map(hhmm).join(' en ')}), niet ingevuld.`)
 
   // ---------- score: het losse getal tussen de kop en het raster ----------
   // Alleen onder de datum of D W M: hoger op het scherm is een los getal de batterij.
@@ -345,7 +369,7 @@ export function parseMiFitness(invoer: string): BandUitslag {
     }
     const lijst = [...scores]
     if (lijst.length === 1 && Number.isInteger(lijst[0]) && lijst[0] >= 1 && lijst[0] <= 100) waarden.score = lijst[0]
-    else if (lijst.length) twijfel(`Slaapscore: niet zeker welk getal het is (${lijst.join(', ')}), niet ingevuld.`)
+    else if (lijst.length) twijfel('score', `Slaapscore: niet zeker welk getal het is (${lijst.join(', ')}), niet ingevuld.`)
   }
 
   return {
@@ -368,6 +392,76 @@ export const metBand = (sleep: Sleep, waarden: BandWaarden): Sleep => ({
   ...waarden,
   ...(waarden.hours != null ? { source: 'band' as const } : {}),
 })
+
+// ---------- twee screenshots ----------
+// Het slaapscherm past niet op één screenshot: de score staat bovenaan, de
+// opstaantijd onder de grafiek. Er komen dus twee plakbeurten, in elke volgorde,
+// met of zonder tussendoor op te slaan.
+
+export type Botsing = { veld: BandVeld; was: string; wordt: string }
+
+/**
+ * Velden die al een andere waarde hadden. Vergeleken wordt wat je op het scherm
+ * ziet, zodat een afronding in de duur geen tegenspraak lijkt.
+ */
+export function botsingen(oud: BandWaarden, nieuw: BandWaarden): Botsing[] {
+  return BAND_VELDEN.flatMap(({ veld }) => {
+    if (oud[veld] == null || nieuw[veld] == null) return []
+    const was = bandWaardeTekst(veld, oud)
+    const wordt = bandWaardeTekst(veld, nieuw)
+    return was === wordt ? [] : [{ veld, was, wordt }]
+  })
+}
+
+/** Wat er geplakt is maar nog niet opgeslagen; kan uit meer plakbeurten komen. */
+export type Plakstand = BandUitslag & {
+  /** waar twee plakbeurten elkaar tegenspreken; de laatste waarde geldt */
+  onderling: Botsing[]
+  melding?: string
+}
+
+const nl = (d: ISODate) => d.split('-').reverse().join('-')
+
+/** Voegt een nieuwe plakbeurt toe aan wat er al klaarstond. */
+export function voegPlakToe(oud: Plakstand | null, nieuw: BandUitslag): Plakstand {
+  if (!oud || !Object.keys(oud.waarden).length) return { ...nieuw, onderling: [] }
+  if (!Object.keys(nieuw.waarden).length)
+    return { ...oud, melding: 'In de laatste tekst is geen nacht herkend. Wat je eerder plakte staat hieronder nog.' }
+  if (oud.datum && nieuw.datum && oud.datum !== nieuw.datum)
+    return {
+      ...nieuw,
+      onderling: [],
+      melding: `De vorige plakbeurt was van ${nl(oud.datum)}, deze is van ${nl(nieuw.datum)}. Ze zijn niet samengevoegd, en de vorige is niet opgeslagen.`,
+    }
+  const waarden = { ...oud.waarden, ...nieuw.waarden }
+  const nu = botsingen(oud.waarden, nieuw.waarden)
+  const datum = nieuw.datum ?? oud.datum
+  return {
+    waarden,
+    ...(datum ? { datum } : {}),
+    nietGevonden: BAND_VELDEN.map((f) => f.veld).filter((v) => waarden[v] == null),
+    // Wat het ene screenshot openliet, kan het andere duidelijk tonen.
+    waarschuwingen: [...oud.waarschuwingen, ...nieuw.waarschuwingen].filter(
+      (w, i, alle) => waarden[w.veld] == null && alle.findIndex((x) => x.tekst === w.tekst) === i,
+    ),
+    onderling: [...oud.onderling.filter((b) => !nu.some((n) => n.veld === b.veld)), ...nu],
+  }
+}
+
+/** Waar staat wat er nog ontbreekt? `sleep` is de nacht zoals die (straks) is opgeslagen. */
+export function plakHints(sleep: Sleep, twijfel: BandWaarschuwing[] = []): string[] {
+  // Bij twijfel stond het er wél, alleen onduidelijk. Dan helpt "scrol verder" niet.
+  const mist = (v: BandVeld) => sleep[v] == null && !twijfel.some((w) => w.veld === v)
+  const hints = [
+    ...(mist('wake')
+      ? ['De opstaantijd ontbreekt nog. Die staat onder de grafiek: scrol in Mi Fitness verder naar beneden, maak een tweede screenshot en plak dat hier ook.']
+      : []),
+    ...(mist('score')
+      ? ['De slaapscore ontbreekt nog. Die staat bovenaan het slaapscherm: scrol naar boven, maak daar een screenshot en plak dat hier ook.']
+      : []),
+  ]
+  return hints.length ? [...hints, 'Een volgend screenshot vult aan en wist niets.'] : []
+}
 
 /** Wist de meting. Naar bed, Opgestaan en een oud eigen cijfer blijven staan. */
 export function zonderBand(sleep: Sleep): Sleep {

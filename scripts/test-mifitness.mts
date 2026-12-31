@@ -9,7 +9,7 @@
 import 'fake-indexeddb/auto'
 import { getDatabase, ref, set } from 'firebase/database'
 import { initializeApp } from 'firebase/app'
-import { heeftBand, duurTekst, metBand, naKlembordBand, parseMiFitness, zonderBand, type BandWaarden } from '../src/lib/mifitness'
+import { botsingen, heeftBand, duurTekst, metBand, naKlembordBand, parseMiFitness, plakHints, voegPlakToe, zonderBand, type BandUitslag, type BandWaarden } from '../src/lib/mifitness'
 import { duurGemeten, sleepHours, slaapReeks, slaapSoorten } from '../src/lib/derive'
 import { exportAll, getDay, importAll, mergeDay, putDay } from '../src/lib/db'
 import { zonderUndefined } from '../src/lib/firebase'
@@ -153,7 +153,83 @@ controleer('één losse tijd onder de grafiek telt niet', tekst(perRij(), KOP, [
 controleer('twee tijden die niet bij de duur passen tellen niet', tekst(perRij(), KOP, [...VOET, '00:42', '04:00']))
 {
   const u = controleer('bereik met een andere begintijd: leeg', tekst(perRij(), KOP, [...VOET, '23:30 - 07:13']))
-  eis('en dat wordt gemeld', u.waarschuwingen.some((w) => w.includes('23:30')))
+  eis('en dat wordt gemeld', u.waarschuwingen.some((w) => w.tekst.includes('23:30')))
+}
+
+// ---------------------------------------------------------------- twee screenshots
+// Screenshot 1: bovenaan, met score. Screenshot 2: verder naar beneden, met onder de
+// grafiek nog eens "Fell asleep" en dan "Woke up". Daar ontbreken Good, peers en score.
+const { score: _score, ...ZONDER_SCORE } = metWake
+const KOP2 = ['07:42', '87', 'Sleep', '12/31/2026', 'D W M']
+const GRAFIEK: Record<string, string[]> = {
+  'per kaartje': ['00:42', 'Fell asleep', '07:13', 'Woke up'],
+  'per rij': ['00:42 07:13', 'Fell asleep Woke up'],
+  los: ['00:42', '07:13', 'Fell asleep', 'Woke up'],
+}
+const RASTER: Record<string, string[]> = {
+  'per kaartje': perKaartje(),
+  'per rij': perRij(),
+  'per rij op één regel': perRij(KAART, true),
+}
+/** Een melding "niet ingevuld" bij een veld dat wel gevuld is, mag nooit. */
+const eerlijk = (u: BandUitslag) =>
+  u.waarschuwingen.every((w) => u.waarden[w.veld] == null) && (u.waarden.wake == null || !JSON.stringify(u.waarschuwingen).includes('Opgestaan'))
+for (const [r, raster] of Object.entries(RASTER))
+  for (const [g, grafiek] of Object.entries(GRAFIEK)) {
+    const naam = `tweede screenshot, raster ${r}, grafiek ${g}`
+    const u = controleer(naam, tekst(raster, KOP2, [...VOET, ...grafiek]), ZONDER_SCORE)
+    eis(`${naam}: geen waarschuwing`, u.waarschuwingen.length === 0, u)
+    const v = parseMiFitness(tekst(raster, ['07:42', '87', 'Sleep'], [...VOET, ...grafiek]))
+    eis(`${naam}, datum uit beeld: zelfde waarden, geen score`, gelijk(v.waarden, ZONDER_SCORE) && v.waarschuwingen.length === 0, v)
+  }
+for (const [wat, onder] of [
+  ['een derde tijd', ['00:42', 'Fell asleep', '03:00', '07:13', 'Woke up']],
+  ['een andere inslaaptijd onder de grafiek', ['00:52', 'Fell asleep', '07:13', 'Woke up']],
+  ['een bereik dat iets anders zegt dan het label', ['00:42 - 07:43', 'Woke up 07:13']],
+  ['een goed bereik naast een onmogelijke Woke up', ['00:42 - 07:13', 'Woke up 04:00']],
+] as [string, string[]][]) {
+  const u = parseMiFitness(tekst(perRij(), KOP2, [...VOET, ...onder]))
+  eis(`echte twijfel (${wat}): leeg en gemeld`, u.waarden.wake == null && u.waarschuwingen.length > 0 && eerlijk(u), u)
+}
+{
+  const u = parseMiFitness(tekst(perRij(), KOP2, [...VOET, '00:42 - 07:13', '03:00', '07:13', 'Woke up']))
+  eis('het bereik geeft uitsluitsel: gevuld, dus geen waarschuwing', u.waarden.wake === '07:13' && u.waarschuwingen.length === 0, u)
+}
+
+// ---------------------------------------------------------------- aanvullen
+{
+  const een = parseMiFitness(tekst(perKaartje()))
+  const twee = parseMiFitness(tekst(perRij(), KOP2, [...VOET, ...GRAFIEK['per rij']]))
+  const opslaan = (...us: BandUitslag[]) => us.reduce<Sleep>((s, u) => metBand(s, u.waarden), {})
+  const samen = (...us: BandUitslag[]) => us.reduce<ReturnType<typeof voegPlakToe> | null>((s, u) => voegPlakToe(s, u), null)!
+  const volledig = { ...metWake, source: 'band' } as BandWaarden
+  eis('opslaan tussendoor, score eerst: alle zes velden', gelijk(opslaan(een, twee), volledig), opslaan(een, twee))
+  eis('opslaan tussendoor, opstaantijd eerst: hetzelfde', gelijk(opslaan(twee, een), volledig), opslaan(twee, een))
+  for (const [naam, s] of [['score eerst', samen(een, twee)], ['opstaantijd eerst', samen(twee, een)]] as const)
+    eis(`zonder tussendoor op te slaan, ${naam}: alle zes velden, niets botst`, gelijk(s.waarden, metWake) && !s.onderling.length && !s.nietGevonden.length && !s.waarschuwingen.length && s.datum === '2026-12-31', s)
+
+  // hints
+  const hint = (s: Sleep) => plakHints(s).join(' ')
+  eis('na de score: hint over de opstaantijd', hint(opslaan(een)).includes('onder de grafiek') && !hint(opslaan(een)).includes('bovenaan'))
+  eis('na de opstaantijd: hint over de score', hint(opslaan(twee)).includes('bovenaan') && !hint(opslaan(twee)).includes('onder de grafiek'))
+  eis('hint zegt dat er niets gewist wordt', hint(opslaan(een)).includes('wist niets'))
+  eis('na beide: geen hint', plakHints(opslaan(een, twee)).length === 0 && plakHints(opslaan(twee, een)).length === 0)
+  eis('bij twijfel geen "scrol verder"', plakHints(opslaan(een), [{ veld: 'wake', tekst: 'x' }]).length === 0)
+
+  // tegenspraak
+  eis('gelijke waarden botsen niet', botsingen(opslaan(een), twee.waarden).length === 0)
+  const ander: BandUitslag = { ...twee, waarden: { ...twee.waarden, hours: 7, asleep: '23:55' } }
+  const b = botsingen(opslaan(een), ander.waarden)
+  eis('andere duur en inslaaptijd dan opgeslagen: beide getoond', b.map((x) => `${x.veld} ${x.was}>${x.wordt}`).join() === 'hours 6 uur 25 min>7 uur,asleep 00:42>23:55', b)
+  const s = samen(een, ander)
+  eis('twee plakbeurten spreken elkaar tegen: getoond', s.onderling.map((x) => x.veld).join() === 'hours,asleep' && s.waarden.score === 77, s)
+  eis('de tegenspraak blijft staan na nog een plakbeurt', samen(een, ander, ander).onderling.length === 2)
+  const morgen = samen(een, { ...twee, datum: '2027-01-01' })
+  eis('andere datum: niet samengevoegd, wel gemeld', morgen.waarden.score == null && !!morgen.melding?.includes('31-12-2026'), morgen)
+  const rommel = samen(een, parseMiFitness('melk'))
+  eis('rommel na een goede plakbeurt wist die niet', gelijk(rommel.waarden, ALLES) && !!rommel.melding, rommel)
+  const vaag = parseMiFitness(tekst(perRij(), KOP2, [...VOET, '03:00', '07:13', 'Woke up']))
+  eis('duidelijk screenshot heft twijfel van het andere op', vaag.waarschuwingen.length === 1 && samen(vaag, twee).waarschuwingen.length === 0 && samen(twee, vaag).waarschuwingen.length === 0, vaag)
 }
 
 // ---------------------------------------------------------------- datum

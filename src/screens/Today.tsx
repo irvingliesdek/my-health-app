@@ -12,10 +12,14 @@ import {
   bandWaardeTekst,
   duurTekst,
   heeftBand,
+  botsingen,
   metBand,
+  plakHints,
+  voegPlakToe,
   parseMiFitness,
   zonderBand,
-  type BandUitslag,
+  type Botsing,
+  type Plakstand,
 } from '../lib/mifitness'
 import { naPlakken } from '../lib/plakken'
 import { AfgeleidChip, Card, NumberField, Scale, TimeField, Toggle } from '../components/inputs'
@@ -1389,13 +1393,29 @@ function PlakInvoer<U extends { waarden: object }>(props: {
  * pas opslaan: de slaapscore en het inslaapmoment hebben geen eigen invoerveld
  * waar je een fout meteen ziet. De datum wordt vergeleken met de dag die nu open
  * staat, dus blader je met de uitslag in beeld naar de goede dag, dan klopt hij.
+ *
+ * Het slaapscherm past niet op één screenshot. Een tweede plakbeurt vult daarom de
+ * eerste aan, ook als die nog niet was opgeslagen.
  */
 function NachtPlakken({ day, onSave }: { day: DayEntry; onSave: (s: Sleep) => void }) {
-  const [uitslag, setUitslag] = useState<BandUitslag | null>(null)
+  const [uitslag, setUitslag] = useState<Plakstand | null>(null)
   const [klaar, setKlaar] = useState<string | null>(null)
 
   const herkend = uitslag ? BAND_VELDEN.map((f) => f.veld).filter((v) => uitslag.waarden[v] != null) : []
   const andereDag = uitslag?.datum != null && uitslag.datum !== day.date
+  const vervangt = uitslag ? botsingen(day.sleep, uitslag.waarden) : []
+  const blijft = uitslag ? uitslag.nietGevonden.filter((v) => day.sleep[v] != null) : []
+  const nergens = uitslag ? uitslag.nietGevonden.filter((v) => day.sleep[v] == null) : []
+  // Bij een andere datum zegt de dag die open staat niets over deze nacht.
+  const hints = uitslag
+    ? herkend.length > 0 && !andereDag
+      ? plakHints(metBand(day.sleep, uitslag.waarden), uitslag.waarschuwingen)
+      : []
+    : klaar === day.date
+      ? plakHints(day.sleep)
+      : []
+
+  const hintRegels = hints.map((h) => <p key={h}>{h}</p>)
 
   return (
     <div className="weging-plakken">
@@ -1405,13 +1425,20 @@ function NachtPlakken({ day, onSave }: { day: DayEntry; onSave: (s: Sleep) => vo
         verwerkKnop="Bekijken"
         parse={parseMiFitness}
         onUitslag={(u) => {
-          setUitslag(u)
+          // null = klembord niet gelezen; wat al klaarstond blijft dan staan
+          if (u) setUitslag((oud) => voegPlakToe(oud, u))
           setKlaar(null)
         }}
       />
-      {klaar === day.date && <p className="note">Nacht opgeslagen.</p>}
+      {!uitslag && klaar === day.date && (
+        <div className="note" data-testid="nacht-klaar">
+          <p>Nacht opgeslagen.</p>
+          {hintRegels}
+        </div>
+      )}
       {uitslag && (
         <div className="note weging-uitslag" data-testid="nacht-uitslag">
+          {uitslag.melding && <p className="warn">{uitslag.melding}</p>}
           {herkend.length === 0 ? (
             <p className="warn">Geen nacht herkend in deze tekst. Er is niets veranderd.</p>
           ) : (
@@ -1438,19 +1465,31 @@ function NachtPlakken({ day, onSave }: { day: DayEntry; onSave: (s: Sleep) => vo
                   </li>
                 ))}
               </ul>
-              {uitslag.nietGevonden.length > 0 && (
+              {uitslag.onderling.length > 0 && (
+                <BotsingLijst kop="Je plakbeurten spreken elkaar tegen. De laatste geldt:" lijst={uitslag.onderling} />
+              )}
+              {vervangt.length > 0 && (
+                <BotsingLijst kop="Bij deze dag staat al iets anders. Opslaan vervangt:" lijst={vervangt} />
+              )}
+              {blijft.length > 0 && (
                 <p>
-                  <strong>Niet herkend:</strong> {uitslag.nietGevonden.map(bandVeldNaam).join(', ')}. Daar
-                  verandert niets aan.
+                  <strong>Blijft staan:</strong>{' '}
+                  {blijft.map((v) => `${bandVeldNaam(v)} (${bandWaardeTekst(v, day.sleep)})`).join(', ')}.
+                </p>
+              )}
+              {nergens.length > 0 && (
+                <p>
+                  <strong>Niet herkend:</strong> {nergens.map(bandVeldNaam).join(', ')}.
                 </p>
               )}
             </>
           )}
           {uitslag.waarschuwingen.map((w) => (
-            <p key={w} className="warn">
-              {w}
+            <p key={w.tekst} className="warn">
+              {w.tekst}
             </p>
           ))}
+          {hintRegels}
           <div className="row">
             {herkend.length > 0 && (
               <button
@@ -1470,6 +1509,25 @@ function NachtPlakken({ day, onSave }: { day: DayEntry; onSave: (s: Sleep) => vo
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+/** Oude en nieuwe waarde naast elkaar, zodat er niets stil wordt overschreven. */
+function BotsingLijst({ kop, lijst }: { kop: string; lijst: Botsing[] }) {
+  return (
+    <div className="warn">
+      <p>
+        <strong>{kop}</strong>
+      </p>
+      <ul className="nacht-lijst">
+        {lijst.map((b) => (
+          <li key={b.veld}>
+            {bandVeldNaam(b.veld)}: {b.was} wordt <strong>{b.wordt}</strong>
+          </li>
+        ))}
+      </ul>
+      {lijst.some((b) => b.veld === 'hours' || b.veld === 'asleep') && <p>Controleer of dit dezelfde nacht is.</p>}
     </div>
   )
 }
