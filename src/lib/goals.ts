@@ -7,6 +7,7 @@ import {
   logPeriode,
   wekenSpan,
   sleepHours,
+  slaapReeks,
   weighIns,
   vochtMl,
   weightTrend,
@@ -29,7 +30,7 @@ export type Suggestion = {
   basis: 'gemeten' | 'geschat'
 }
 
-export type SleepNote = { average: number | null; best: number | null; text: string }
+export type SleepNote = { average: number; text: string }
 
 /**
  * Je werkelijke dagverbruik, teruggerekend uit wat je at en wat je gewicht deed.
@@ -199,29 +200,38 @@ export function suggestGoals(alleDagen: DayEntry[], profile: Profile) {
 
 const nfLocal = (n: number) => n.toLocaleString('nl-NL')
 
+/** Zoveel nachten met een bandscore zijn nodig voor een gemiddelde. */
+export const MIN_SCORENACHTEN = 8
+
+/**
+ * Slaapduur en bandscore in één alinea.
+ *
+ * Hier stond "op je goede nachten sliep je X uur, dat is jouw omslagpunt", op
+ * basis van het eigen cijfer. Met de bandscore is dat een cirkelredenering: die
+ * telt de slaapduur vermoedelijk zelf al mee, dus lange nachten scoren per
+ * definitie hoger. Daarom alleen het gemiddelde en de spreiding, zonder een
+ * persoonlijk ideaal eruit te halen. Oude eigen cijfers (1-5) doen niet mee.
+ */
 export function sleepNote(days: DayEntry[]): SleepNote | null {
-  const uren = days.map(sleepHours).filter((h): h is number => h != null)
-  if (uren.length < 5) return null
+  const reeks = slaapReeks(days, 5)
+  if (!reeks) return null
 
-  const gemiddeld = Math.round(mean(uren) * 10) / 10
-  const metKwaliteit = days.filter((d) => sleepHours(d) != null && d.sleep.quality != null)
+  const gemiddeld = Math.round(mean(reeks.nachten.map((d) => sleepHours(d)!)) * 10) / 10
+  const duur = reeks.gemeten
+    ? `Je slaapt gemiddeld ${nfLocal(gemiddeld)} uur, gemeten door je band over ${reeks.nachten.length} nachten.`
+    : `Je ligt gemiddeld ${nfLocal(gemiddeld)} uur in bed, over ${reeks.nachten.length} nachten zonder bandmeting.`
 
-  let best: number | null = null
-  if (metKwaliteit.length >= 8) {
-    const goed = metKwaliteit.filter((d) => (d.sleep.quality ?? 0) >= 4).map((d) => sleepHours(d)!)
-    // Alleen melden als je goede nachten merkbaar afwijken van je gemiddelde —
-    // anders staat er twee keer hetzelfde getal en zegt het niets.
-    if (goed.length >= 3) {
-      const g = Math.round(mean(goed) * 10) / 10
-      if (Math.abs(g - gemiddeld) >= 0.3) best = g
-    }
+  const scores = days.map((d) => d.sleep.score).filter((x): x is number => x != null)
+  const nog = MIN_SCORENACHTEN - scores.length
+  const score =
+    nog <= 0
+      ? `Je slaapscore is gemiddeld ${Math.round(mean(scores))} van 100 over ${scores.length} nachten, van ${Math.min(
+          ...scores,
+        )} tot ${Math.max(...scores)}. Die score telt je slaapduur vermoedelijk zelf al mee, dus hij zegt niet hoeveel uur jij nodig hebt.`
+      : `Nog ${nog} ${nog === 1 ? 'nacht' : 'nachten'} met een slaapscore van je band, dan staat hier ook je gemiddelde score.`
+
+  return {
+    average: gemiddeld,
+    text: [duur, 'De algemene richtlijn is 7 tot 9 uur slaap.', score, reeks.overstap].filter(Boolean).join(' '),
   }
-
-  const text = best
-    ? `Je slaapt gemiddeld ${gemiddeld.toString().replace('.', ',')} uur. Op de nachten die je zelf een 4 of 5 gaf, sliep je gemiddeld ${best
-        .toString()
-        .replace('.', ',')} uur — dat is jouw eigen omslagpunt, en een bruikbaarder doel dan de algemene 7 tot 9 uur.`
-    : `Je slaapt gemiddeld ${gemiddeld.toString().replace('.', ',')} uur. De algemene richtlijn is 7 tot 9 uur. Vul je slaapkwaliteit vaker in, dan kan ik zien bij welke duur jij je het best voelt.`
-
-  return { average: gemiddeld, best, text }
 }

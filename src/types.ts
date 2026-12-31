@@ -26,7 +26,26 @@ export type Meal = {
 export type Sleep = {
   bedtime?: string // HH:MM
   wake?: string // HH:MM
+  /** slaapduur in uren; met `source: 'band'` gemeten, op de minuut (6 u 25 = 6,41667) */
   hours?: number
+  /**
+   * Waar `hours` vandaan komt. 'band' = echte slaap, gemeten door de Mi Band.
+   * Leeg = tijd in bed of een geïmporteerde duur. Die twee horen niet in één
+   * gemiddelde zonder dat erbij te zeggen, zie `slaapReeks` in derive.ts.
+   */
+  source?: 'band'
+  /** in slaap gevallen volgens de band, HH:MM; iets anders dan `bedtime` (naar bed) */
+  asleep?: string
+  /** slaapscore van de band, 0-100; nooit mengen met `quality` */
+  score?: number
+  /** diepe slaap in %; een polsband meet dit grof, dus alleen tonen */
+  deepPct?: number
+  /** aantal keer wakker volgens de band */
+  awakenings?: number
+  /**
+   * Eigen cijfer van vroeger. Wordt niet meer gevraagd (de bandscore is
+   * objectiever), maar oude dagen houden het, ook in back-up en sync.
+   */
   quality?: 1 | 2 | 3 | 4 | 5
 }
 

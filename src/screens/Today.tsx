@@ -1,11 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Body, DayEntry, Meal, Profile, Workout, WorkoutType } from '../types'
+import type { Body, DayEntry, Meal, Profile, Sleep, Workout, WorkoutType } from '../types'
 import { WORKOUT_LABELS } from '../types'
 import { allFoods, putFoods } from '../lib/db'
 import { learnFromDay, searchFoods, type FoodItem } from '../lib/foods'
 import { forecast } from '../lib/forecast'
 import { predictNextWeight } from '../lib/predict'
-import { FITDAYS_VELDEN, naKlembord, parseFitdays, veldNaam, type FitdaysUitslag, type FitdaysVeld } from '../lib/fitdays'
+import { FITDAYS_VELDEN, parseFitdays, veldNaam, type FitdaysUitslag, type FitdaysVeld } from '../lib/fitdays'
+import {
+  BAND_VELDEN,
+  bandVeldNaam,
+  bandWaardeTekst,
+  duurTekst,
+  heeftBand,
+  metBand,
+  parseMiFitness,
+  zonderBand,
+  type BandUitslag,
+} from '../lib/mifitness'
+import { naPlakken } from '../lib/plakken'
 import { AfgeleidChip, Card, NumberField, Scale, TimeField, Toggle } from '../components/inputs'
 import {
   balance,
@@ -17,9 +29,11 @@ import {
   derivedBody,
   alcoholDrankjes,
   drankMl,
+  duurGemeten,
   estimatedBmr,
   fmt,
   formatDate,
+  korteDatum,
   intakeKcal,
   intakeProtein,
   isAlcohol,
@@ -335,6 +349,7 @@ export default function Today({ day, days, profile, onSave, onFoodsChanged, onDe
       </Card>
 
       <Card title="Slaap">
+        <NachtPlakken day={day} onSave={(sleep) => patch({ sleep })} />
         <div className="fields">
           <TimeField
             label="Naar bed"
@@ -347,18 +362,7 @@ export default function Today({ day, days, profile, onSave, onFoodsChanged, onDe
             onChange={(v) => patch({ sleep: { ...day.sleep, wake: v } })}
           />
         </div>
-        <div style={{ marginTop: 12 }}>
-          <Scale
-            label="Kwaliteit (1 slecht — 5 uitstekend)"
-            value={day.sleep.quality}
-            onChange={(v) => patch({ sleep: { ...day.sleep, quality: v as 1 | 2 | 3 | 4 | 5 } })}
-          />
-        </div>
-        <p className="note" style={{ marginTop: 8 }}>
-          Slaapduur: {fmt(sleepHours(day) ?? null, 1, 'uur')} — berekend uit je bedtijd en het
-          tijdstip waarop je opstond. Bedtijd en opstaan invullen geeft je
-          ook je regelmaat — die hangt sterker samen met gewicht dan de duur alleen.
-        </p>
+        <SlaapUitleg day={day} onWis={() => patch({ sleep: zonderBand(day.sleep) })} />
       </Card>
 
       <FoodCard
@@ -1294,25 +1298,27 @@ const eenheidTekst = (v: FitdaysVeld) => {
 const waardeTekst = (v: FitdaysVeld, n: number) => `${String(n).replace('.', ',')}${eenheidTekst(v)}`
 
 /**
- * Plakt de tekst die Live Text uit een Fitdays-screenshot haalt ("Kopieer
- * alles") en vult de herkende velden in. De velden eronder zijn de controle:
- * daar staan de getallen meteen, en daar verbeter je ze. Wat er niet in stond
- * of niet klopte, blijft zoals het was.
+ * "Plak uit klembord" met een tekstvak als terugval, voor tekst die Live Text
+ * uit een screenshot haalt ("Kopieer alles"). Wat er met de uitslag gebeurt,
+ * bepaalt de kaart die dit gebruikt.
  */
-function WegingPlakken({ onApply }: { onApply: (b: Partial<Body>) => void }) {
+function PlakInvoer<U extends { waarden: object }>(props: {
+  knop: string
+  label: string
+  verwerkKnop: string
+  parse: (t: string) => U
+  onUitslag: (u: U | null) => void
+}) {
   const [open, setOpen] = useState(false)
   const [tekst, setTekst] = useState('')
-  const [uitslag, setUitslag] = useState<FitdaysUitslag | null>(null)
   const [melding, setMelding] = useState<string | null>(null)
-  const [toegepast, setToegepast] = useState<Set<string>>(new Set())
   const kanKlembord = typeof navigator !== 'undefined' && !!navigator.clipboard?.readText
 
   const verwerk = (t: string) => {
-    const u = parseFitdays(t)
-    setUitslag(u)
-    setToegepast(new Set())
+    const u = props.parse(t)
+    setMelding(null)
+    props.onUitslag(u)
     if (Object.keys(u.waarden).length) {
-      onApply(u.waarden)
       setOpen(false)
       setTekst('')
     }
@@ -1323,22 +1329,17 @@ function WegingPlakken({ onApply }: { onApply: (b: Partial<Body>) => void }) {
     try {
       t = await navigator.clipboard.readText()
     } catch {
-      // geweigerd of niet ondersteund: naKlembord opent dan het tekstvak
+      // geweigerd of niet ondersteund: naPlakken opent dan het tekstvak
     }
-    const n = naKlembord(t)
+    const n = naPlakken(t, props.parse)
     setMelding(n.melding)
-    setToegepast(new Set())
-    setUitslag(n.uitslag)
     setTekst(n.tekst)
     setOpen(n.tekstvak)
-    if (n.uitslag && !n.tekstvak) onApply(n.uitslag.waarden)
+    props.onUitslag(n.uitslag)
   }
 
-  const ingevuld = uitslag ? (Object.keys(uitslag.waarden) as FitdaysVeld[]) : []
-  const niets = uitslag && ingevuld.length === 0
-
   return (
-    <div className="weging-plakken">
+    <>
       <div className="row">
         {kanKlembord && (
           <button className="btn secondary" onClick={uitKlembord}>
@@ -1352,12 +1353,12 @@ function WegingPlakken({ onApply }: { onApply: (b: Partial<Body>) => void }) {
             setMelding(null)
           }}
         >
-          {open ? 'Sluiten' : 'Weging plakken'}
+          {open ? 'Sluiten' : props.knop}
         </button>
       </div>
       {open && (
         <div className="field" style={{ marginTop: 8 }}>
-          <label>Tekst uit Fitdays (Live Text → Kopieer alles)</label>
+          <label>{props.label}</label>
           <textarea
             value={tekst}
             onChange={(e) => setTekst(e.target.value)}
@@ -1373,12 +1374,196 @@ function WegingPlakken({ onApply }: { onApply: (b: Partial<Body>) => void }) {
           />
           <div className="row" style={{ marginTop: 6 }}>
             <button className="btn" disabled={!tekst.trim()} onClick={() => verwerk(tekst)}>
-              Invullen
+              {props.verwerkKnop}
             </button>
           </div>
         </div>
       )}
       {melding && <p className="note warn">{melding}</p>}
+    </>
+  )
+}
+
+/**
+ * Een nacht uit Mi Fitness plakken. Anders dan bij de weging eerst tonen en dan
+ * pas opslaan: de slaapscore en het inslaapmoment hebben geen eigen invoerveld
+ * waar je een fout meteen ziet. De datum wordt vergeleken met de dag die nu open
+ * staat, dus blader je met de uitslag in beeld naar de goede dag, dan klopt hij.
+ */
+function NachtPlakken({ day, onSave }: { day: DayEntry; onSave: (s: Sleep) => void }) {
+  const [uitslag, setUitslag] = useState<BandUitslag | null>(null)
+  const [klaar, setKlaar] = useState<string | null>(null)
+
+  const herkend = uitslag ? BAND_VELDEN.map((f) => f.veld).filter((v) => uitslag.waarden[v] != null) : []
+  const andereDag = uitslag?.datum != null && uitslag.datum !== day.date
+
+  return (
+    <div className="weging-plakken">
+      <PlakInvoer
+        knop="Nacht plakken"
+        label="Tekst uit Mi Fitness, Sleep (Live Text → Kopieer alles)"
+        verwerkKnop="Bekijken"
+        parse={parseMiFitness}
+        onUitslag={(u) => {
+          setUitslag(u)
+          setKlaar(null)
+        }}
+      />
+      {klaar === day.date && <p className="note">Nacht opgeslagen.</p>}
+      {uitslag && (
+        <div className="note weging-uitslag" data-testid="nacht-uitslag">
+          {herkend.length === 0 ? (
+            <p className="warn">Geen nacht herkend in deze tekst. Er is niets veranderd.</p>
+          ) : (
+            <>
+              {andereDag && (
+                <p className="warn">
+                  <strong>Let op: andere datum.</strong> Deze nacht is van {formatDate(uitslag.datum!)} (
+                  {korteDatum(uitslag.datum!)}), maar je hebt {formatDate(day.date)} open. Blader bovenin
+                  naar de goede dag; deze gegevens blijven hier staan.
+                </p>
+              )}
+              {uitslag.datum == null && (
+                <p className="warn">
+                  Geen datum gevonden in de tekst. Controleer zelf of dit de nacht van {formatDate(day.date)} is.
+                </p>
+              )}
+              <p>
+                <strong>Herkend, nog niet opgeslagen:</strong>
+              </p>
+              <ul className="nacht-lijst">
+                {herkend.map((v) => (
+                  <li key={v}>
+                    {bandVeldNaam(v)}: <strong>{bandWaardeTekst(v, uitslag.waarden)}</strong>
+                  </li>
+                ))}
+              </ul>
+              {uitslag.nietGevonden.length > 0 && (
+                <p>
+                  <strong>Niet herkend:</strong> {uitslag.nietGevonden.map(bandVeldNaam).join(', ')}. Daar
+                  verandert niets aan.
+                </p>
+              )}
+            </>
+          )}
+          {uitslag.waarschuwingen.map((w) => (
+            <p key={w} className="warn">
+              {w}
+            </p>
+          ))}
+          <div className="row">
+            {herkend.length > 0 && (
+              <button
+                className={andereDag ? 'btn secondary' : 'btn'}
+                onClick={() => {
+                  onSave(metBand(day.sleep, uitslag.waarden))
+                  setUitslag(null)
+                  setKlaar(day.date)
+                }}
+              >
+                {andereDag ? `Toch bij ${formatDate(day.date)} opslaan` : 'Opslaan'}
+              </button>
+            )}
+            <button className="btn ghost" onClick={() => setUitslag(null)}>
+              {herkend.length > 0 ? 'Niet opslaan' : 'Verbergen'}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Wat de band mat, en waar de slaapduur vandaan komt. */
+function SlaapUitleg({ day, onWis }: { day: DayEntry; onWis: () => void }) {
+  const { score, deepPct, awakenings, asleep, hours } = day.sleep
+  const gemeten = duurGemeten(day)
+  const duur = sleepHours(day)
+  const vakjes: [string, string, string][] = [
+    ...(gemeten ? [['Geslapen', duurTekst(hours!).replace(' uur', 'u').replace(' min', 'm'), ''] as [string, string, string]] : []),
+    ...(score != null ? [['Slaapscore', String(score), 'van 100'] as [string, string, string]] : []),
+    ...(asleep != null ? [['In slaap', asleep, ''] as [string, string, string]] : []),
+    ...(awakenings != null ? [['Wakker', String(awakenings), 'keer'] as [string, string, string]] : []),
+    ...(deepPct != null ? [['Diepe slaap', String(deepPct).replace('.', ','), '%'] as [string, string, string]] : []),
+  ]
+  return (
+    <>
+      {vakjes.length > 0 && (
+        <div className="grid nacht-grid" style={{ marginTop: 12 }}>
+          {vakjes.map(([k, v, eenheid]) => (
+            <div className="stat" key={k}>
+              <div className="k">{k}</div>
+              <div className="v">
+                {v}
+                {eenheid && <small>{eenheid}</small>}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="note" style={{ marginTop: 8 }}>
+        {gemeten ? (
+          <>
+            De slaapduur is gemeten door je band. Naar bed en Opgestaan aanpassen verandert hem daarom
+            niet: die tijden zeggen hoe lang je in bed lag. Wis je de meting, dan rekent de app weer met
+            die twee tijden.
+          </>
+        ) : hours != null ? (
+          <>
+            Slaapduur: {fmt(hours, 1, 'uur')}, als vaste duur ingevuld of geïmporteerd. Naar bed en
+            Opgestaan veranderen die niet.
+          </>
+        ) : duur == null ? (
+          <>
+            Nog geen slaapduur. Plak de nacht uit Mi Fitness voor de gemeten slaap, of vul Naar bed en
+            Opgestaan in voor je tijd in bed.
+          </>
+        ) : (
+          <>
+            Slaapduur: {fmt(duur, 1, 'uur')} — tijd in bed, berekend uit je bedtijd en het tijdstip
+            waarop je opstond. Plak je de nacht uit Mi Fitness, dan komt hier de gemeten slaap.
+          </>
+        )}
+      </p>
+      {heeftBand(day.sleep) && (
+        <button
+          className="btn ghost"
+          onClick={() => {
+            if (confirm('Bandmeting van deze nacht wissen? Naar bed en Opgestaan blijven staan.')) onWis()
+          }}
+        >
+          Bandmeting wissen
+        </button>
+      )}
+    </>
+  )
+}
+
+/**
+ * Vult de herkende velden van een Fitdays-weging meteen in. De velden eronder
+ * zijn de controle: daar staan de getallen, en daar verbeter je ze. Wat er niet
+ * in stond of niet klopte, blijft zoals het was.
+ */
+function WegingPlakken({ onApply }: { onApply: (b: Partial<Body>) => void }) {
+  const [uitslag, setUitslag] = useState<FitdaysUitslag | null>(null)
+  const [toegepast, setToegepast] = useState<Set<string>>(new Set())
+
+  const ingevuld = uitslag ? (Object.keys(uitslag.waarden) as FitdaysVeld[]) : []
+  const niets = uitslag && ingevuld.length === 0
+
+  return (
+    <div className="weging-plakken">
+      <PlakInvoer
+        knop="Weging plakken"
+        label="Tekst uit Fitdays (Live Text → Kopieer alles)"
+        verwerkKnop="Invullen"
+        parse={parseFitdays}
+        onUitslag={(u) => {
+          setUitslag(u)
+          setToegepast(new Set())
+          if (u && Object.keys(u.waarden).length) onApply(u.waarden)
+        }}
+      />
       {uitslag && (
         <div className="note weging-uitslag">
           {niets ? (

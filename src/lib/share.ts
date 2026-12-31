@@ -1,5 +1,5 @@
 import type { DayEntry, Profile } from '../types'
-import { ageAt, alcoholDag, alcoholDrankjes, burned, drankMl, intakeKcal, sleepHours, todayISO, vochtMl, weekendDag } from './derive'
+import { duurGemeten, ageAt, alcoholDag, alcoholDrankjes, burned, drankMl, intakeKcal, sleepHours, todayISO, vochtMl, weekendDag } from './derive'
 
 /**
  * Compacte tekstweergave om in een Claude-gesprek te plakken. Bewust plat en kort:
@@ -23,6 +23,11 @@ export function claudeSummary(days: DayEntry[], profile: Profile): string {
       'verbrand kcal | gegeten kcal | balans kcal | water ml | vocht ml (water + drankjes zonder alcohol) | ' +
       'waarvan drankjes ml | alcohol ml | alcohol drankjes | slaap uur | context',
   )
+  lines.push(
+    'Slaap: staat er "slaap gemeten door band" bij, dan is het echte slaap; anders is het tijd in bed (of geïmporteerd), ' +
+      'en die is langer. De bandscore (0-100) telt de slaapduur vermoedelijk zelf al mee. ' +
+      'Een eigen slaapcijfer (1-5) is van vóór de band en is niet met de score te vergelijken.',
+  )
   lines.push('')
 
   for (const d of scoped) {
@@ -35,7 +40,12 @@ export function claudeSummary(days: DayEntry[], profile: Profile): string {
       d.context.travel && 'reisdag',
       weekendDag(d.date) && 'weekend',
       d.context.stress && `stress ${d.context.stress}/5`,
-      d.sleep.quality && `slaapkwaliteit ${d.sleep.quality}/5`,
+      duurGemeten(d) && 'slaap gemeten door band',
+      d.sleep.score != null && `bandscore ${d.sleep.score}/100`,
+      d.sleep.asleep && `in slaap ${d.sleep.asleep}`,
+      d.sleep.awakenings != null && `${d.sleep.awakenings}x wakker`,
+      // Het oude eigen cijfer alleen zolang er geen score is: één oordeel per nacht.
+      d.sleep.score == null && d.sleep.quality && `eigen slaapcijfer ${d.sleep.quality}/5`,
       b.fasted === false && 'niet nuchter gewogen',
     ]
       .filter(Boolean)
@@ -60,7 +70,7 @@ export function claudeSummary(days: DayEntry[], profile: Profile): string {
         vochtMl(d) != null ? drankMl(d) : '-',
         alcoholDrankjes(d).drankjes ? alcoholDrankjes(d).ml : '-',
         alcoholDrankjes(d).drankjes || '-',
-        cell(sleepHours(d)),
+        cell(sleepHours(d), duurGemeten(d) ? 2 : 1),
         context || '-',
       ].join(' | '),
     )

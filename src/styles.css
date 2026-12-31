@@ -1683,6 +1683,20 @@ textarea {
   text-align: left;
 }
 
+.weging-uitslag .btn.secondary {
+  background: var(--white, #fff);
+}
+
+.nacht-lijst {
+  margin: 0 0 8px;
+  padding-left: 18px;
+}
+
+/* Drie naast elkaar op een telefoon: het zijn korte waarden. */
+.nacht-grid {
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+}
+
 /* ---------- weekrapport ---------- */
 
 /* Bladerknoppen in de kaartkop: groot genoeg om met een duim te raken. */

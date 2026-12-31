@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { DayEntry, Profile } from '../types'
 import { Card } from '../components/inputs'
-import { balance, burned, nl, signed, sleepHours, trendDelta, vochtMl, weighIns, weightTrend } from '../lib/derive'
+import { balance, burned, nl, signed, slaapSoorten, sleepHours, trendDelta, vochtMl, weighIns, weightTrend } from '../lib/derive'
 import { backtest, learnEffects } from '../lib/predict'
 import { periodeDuiding } from '../lib/insights'
 
@@ -32,6 +32,8 @@ export default function Trends({ days, profile }: { days: DayEntry[]; profile: P
 
   const sleeps = scoped.map(sleepHours).filter((h): h is number => h != null)
   const avgSleep = sleeps.length ? sleeps.reduce((s, h) => s + h, 0) / sleeps.length : null
+
+  const slaapOverstap = slaapSoorten(scoped).overstap
 
   const burns = scoped.map(burned).filter((b) => b > 0)
   const avgBurn = burns.length ? Math.round(burns.reduce((s, b) => s + b, 0) / burns.length) : null
@@ -166,6 +168,11 @@ export default function Trends({ days, profile }: { days: DayEntry[]; profile: P
           Gemiddelden tellen alleen dagen mee waarop je dat onderdeel hebt gelogd — een lege dag
           trekt het cijfer niet omlaag.
         </p>
+        {slaapOverstap && (
+          <p className="note" style={{ marginTop: 8 }}>
+            <strong>Slaap is hier op twee manieren gemeten.</strong> {slaapOverstap}
+          </p>
+        )}
       </Card>
 
       {duiding.duidingen.length > 0 && (

@@ -9,6 +9,8 @@ import {
   intakeKcal,
   intakeProtein,
   sleepHours,
+  slaapReeks,
+  shiftISO,
   vakantieBlokken,
   weighIns,
   vochtMl,
@@ -344,42 +346,56 @@ function habitInsights(days: DayEntry[], profile: Profile): Insight[] {
     })
   }
 
-  const sleepDays = days.filter((d) => sleepHours(d) != null)
-  if (sleepDays.length >= 5) {
-    const hours = sleepDays.map((d) => sleepHours(d)!)
+  const slaap = slaapReeks(days, 5)
+  if (slaap) {
+    const hours = slaap.nachten.map((d) => sleepHours(d)!)
     const avg = mean(hours)
     const short = hours.filter((h) => h < 7).length
     out.push({
       tag: avg >= 7 ? 'positive' : 'warning',
       tagText: 'Slaap',
-      title: `Gemiddeld ${nf(avg, 1)} uur`,
-      body: `${s(short, 'nacht', 'nachten')} onder de 7 uur, over ${s(
-        sleepDays.length,
-        'gelogde nacht',
-        'gelogde nachten',
-      )}.`,
+      title: `Gemiddeld ${nf(avg, 1)} uur ${slaap.gemeten ? 'slaap' : 'in bed'}`,
+      body:
+        `${s(short, 'nacht', 'nachten')} onder de 7 uur, over ${s(hours.length, 'nacht', 'nachten')} ` +
+        (slaap.gemeten ? 'gemeten door je band.' : 'zonder bandmeting (tijd in bed).') +
+        (slaap.overstap ? ` ${slaap.overstap}` : ''),
     })
   }
 
-  const bedtimes = days.map((d) => d.sleep.bedtime).filter((b): b is string => !!b)
+  // Regelmaat op inslaaptijden zodra de band er genoeg heeft, anders op de tijd
+  // van naar bed gaan. Nooit door elkaar: tussen die twee zit elke avond een
+  // wisselende tijd, en dat zou als onregelmaat meetellen.
+  const inslaap = days.map((d) => d.sleep.asleep).filter((b): b is string => !!b)
+  const naarBed = days.map((d) => d.sleep.bedtime).filter((b): b is string => !!b)
+  const opInslaap = inslaap.length >= 7
+  const bedtimes = opInslaap ? inslaap : naarBed
   if (bedtimes.length >= 7) {
     const sd = stdev(bedtimes.map(bedtimeMinutes))
+    const bron = opInslaap
+      ? `Gerekend op het inslaapmoment van je band, over ${bedtimes.length} nachten.`
+      : `Gerekend op de tijd dat je naar bed ging, over ${bedtimes.length} nachten.`
     out.push({
       tag: sd <= 45 ? 'positive' : 'neutral',
       tagText: 'Regelmaat',
       title:
         sd <= 45
-          ? 'Je gaat consequent rond hetzelfde tijdstip naar bed'
-          : `Je bedtijd varieert ruim ${Math.round(sd)} minuten`,
-      body:
+          ? opInslaap
+            ? 'Je valt consequent rond hetzelfde tijdstip in slaap'
+            : 'Je gaat consequent rond hetzelfde tijdstip naar bed'
+          : `Je ${opInslaap ? 'inslaaptijd' : 'bedtijd'} varieert ruim ${Math.round(sd)} minuten`,
+      body: `${bron} ${
         sd <= 45
           ? 'Regelmaat hangt sterker samen met gewicht en energie dan slaapduur alleen. Dit is goed nieuws.'
-          : 'Een vaste bedtijd doet vaak meer dan een half uur extra slaap. Dit is de goedkoopste aanpassing in de lijst.',
+          : 'Een vaste bedtijd doet vaak meer dan een half uur extra slaap. Dit is de goedkoopste aanpassing in de lijst.'
+      }`,
     })
   }
 
-  // slaap versus inname: vergelijk de kortste en langste nachten
-  const pairs = days
+  // slaap versus inname: vergelijk de kortste en langste nachten. Binnen één
+  // soort duur, anders zijn de kortste nachten vanzelf de bandnachten en
+  // vergelijk je twee periodes in plaats van kort en lang slapen.
+  const metInname = slaapReeks(days.filter((d) => intakeKcal(d) > 0), 8)
+  const pairs = (metInname?.nachten ?? [])
     .map((d) => ({ sleep: sleepHours(d), kcal: intakeKcal(d) }))
     .filter((p): p is { sleep: number; kcal: number } => p.sleep != null && p.kcal > 0)
   if (pairs.length >= 8) {
@@ -399,7 +415,9 @@ function habitInsights(days: DayEntry[], profile: Profile): Insight[] {
         )} uur) at je ${Math.round(mean(worst.map((p) => p.kcal)))} kcal, op je ${n} langste (${nf(
           mean(best.map((p) => p.sleep)),
           1,
-        )} uur) ${Math.round(mean(best.map((p) => p.kcal)))} kcal. Een verband, geen bewijs van oorzaak — maar wel iets om op te letten.`,
+        )} uur) ${Math.round(mean(best.map((p) => p.kcal)))} kcal. Een verband, geen bewijs van oorzaak — maar wel iets om op te letten.${
+          metInname?.overstap ? ` Alleen nachten ${metInname.gemeten ? 'met' : 'zonder'} bandmeting vergeleken.` : ''
+        }`,
       })
     }
   }
@@ -510,35 +528,8 @@ function habitInsights(days: DayEntry[], profile: Profile): Insight[] {
     })
   }
 
-  // laat eten tegenover hoe je die nacht sliep
-  const metTijdEnKwaliteit = days.filter(
-    (d) => lastMealMinutes(d) != null && d.sleep.quality != null,
-  )
-  if (metTijdEnKwaliteit.length >= 8) {
-    const laat = metTijdEnKwaliteit.filter((d) => lastMealMinutes(d)! >= 21 * 60 + 30)
-    const vroeg = metTijdEnKwaliteit.filter((d) => lastMealMinutes(d)! < 21 * 60 + 30)
-    if (laat.length >= 3 && vroeg.length >= 3) {
-      const verschil =
-        mean(laat.map((d) => d.sleep.quality!)) - mean(vroeg.map((d) => d.sleep.quality!))
-      if (Math.abs(verschil) >= 0.5) {
-        out.push({
-          tag: verschil < 0 ? 'warning' : 'neutral',
-          tagText: 'Laat eten',
-          title:
-            verschil < 0
-              ? 'Na laat eten slaap je slechter'
-              : 'Laat eten lijkt je slaap niet te storen',
-          body: `Op ${s(laat.length, 'avond', 'avonden')} at je na 21:30; die nachten gaf je gemiddeld ${nf(
-            mean(laat.map((d) => d.sleep.quality!)),
-            1,
-          )} van 5, tegen ${nf(
-            mean(vroeg.map((d) => d.sleep.quality!)),
-            1,
-          )} na een vroegere laatste maaltijd. Een verband, geen bewijs — maar wel iets om op te letten.`,
-        })
-      }
-    }
-  }
+  const laatEten = laatEtenInzicht(days)
+  if (laatEten) out.push(laatEten)
 
   // Hoe compleet log je eigenlijk? Alleen over de periode dat je zelf logt --
   // een geimporteerde weeggeschiedenis meetellen zou hier altijd 0% opleveren.
@@ -569,6 +560,53 @@ function habitInsights(days: DayEntry[], profile: Profile): Insight[] {
   return out
 }
 
+/** Na dit tijdstip telt je laatste maaltijd als laat (21:30). */
+const LAAT_ETEN = 21 * 60 + 30
+/**
+ * Hoeveel punten de bandscore minstens moet verschillen. De score loopt tot 100,
+ * maar nachten liggen in de praktijk dicht bij elkaar, dus vijf punten is al een
+ * merkbaar verschil. De oude grens (0,5 op een cijfer van 1 tot 5) omrekenen zou
+ * 12,5 punten geven; dat is een andere schaal en geen vertaling.
+ */
+export const MIN_SCOREVERSCHIL = 5
+
+/**
+ * Laat eten tegenover de bandscore van de nacht erna.
+ *
+ * De nacht van een dag is de nacht die eraan voorafging: Mi Fitness zet hem op
+ * de datum waarop je wakker werd, en je plakt hem die ochtend. De maaltijd die
+ * erbij hoort is dus die van gisteravond.
+ *
+ * Oude eigen cijfers (1-5) doen niet mee. Naast de vijf punten moet het verschil
+ * ook twee keer zijn eigen standaardfout zijn: met drie nachten in een groep
+ * haalt toeval vijf punten makkelijk. Minder dan acht nachten: niets.
+ */
+export function laatEtenInzicht(days: DayEntry[]): Insight | null {
+  const opDatum = new Map(days.map((d) => [d.date, d]))
+  const laat: number[] = []
+  const vroeg: number[] = []
+  for (const d of days) {
+    const gisteren = opDatum.get(shiftISO(d.date, -1))
+    const laatste = gisteren ? lastMealMinutes(gisteren) : null
+    if (d.sleep.score == null || laatste == null) continue
+    ;(laatste >= LAAT_ETEN ? laat : vroeg).push(d.sleep.score)
+  }
+  if (laat.length + vroeg.length < 8 || laat.length < 3 || vroeg.length < 3) return null
+  const verschil = mean(laat) - mean(vroeg)
+  // Steekproefvariantie per groep (n-1), anders is de fout bij drie nachten te klein.
+  const fout = Math.sqrt(stdev(laat) ** 2 / (laat.length - 1) + stdev(vroeg) ** 2 / (vroeg.length - 1))
+  if (Math.abs(verschil) < MIN_SCOREVERSCHIL || Math.abs(verschil) < 2 * fout) return null
+  return {
+    tag: verschil < 0 ? 'warning' : 'neutral',
+    tagText: 'Laat eten',
+    title: verschil < 0 ? 'Na laat eten is je slaapscore lager' : 'Laat eten lijkt je slaapscore niet te drukken',
+    body:
+      `Na ${s(laat.length, 'avond', 'avonden')} met eten na 21:30 gaf je band die nacht gemiddeld ${Math.round(mean(laat))} van 100, ` +
+      `tegen ${Math.round(mean(vroeg))} na ${s(vroeg.length, 'avond', 'avonden')} met een vroegere laatste maaltijd. ` +
+      'De score telt vermoedelijk ook je slaapduur mee, dus later naar bed gaan kan dit deels verklaren. Een verband, geen bewijs.',
+  }
+}
+
 /* ------------------------ duiding bij de gemiddelden ------------------------ */
 
 export type PeriodeDuiding = { titel: string; tekst: string; toon: Insight['tag'] }
@@ -595,17 +633,20 @@ export function periodeDuiding(
         }, vandaag niet meegeteld omdat die nog loopt.`
 
   // ---------- slaap ----------
-  const slaap = gelogd.map(sleepHours).filter((h): h is number => h != null)
-  if (slaap.length >= 3) {
+  const reeks = slaapReeks(gelogd, 3)
+  if (reeks) {
+    const slaap = reeks.nachten.map((d) => sleepHours(d)!)
     const gem = mean(slaap)
     const kort = slaap.filter((h) => h < 7).length
     duidingen.push({
-      titel: `Slaap: gemiddeld ${nf(gem, 1)} uur`,
+      titel: `Slaap: gemiddeld ${nf(gem, 1)} uur${reeks.gemeten ? '' : ' in bed'}`,
       toon: gem >= 7 ? 'positive' : 'warning',
       tekst:
-        gem >= 7
+        (gem >= 7
           ? `Boven de richtlijn van zeven uur, op ${s(slaap.length, 'nacht', 'nachten')}. Dat is de basis waar je herstel en je eetlust op draaien.`
-          : `${kort} van de ${slaap.length} nachten onder de zeven uur. Kort slapen verhoogt je eetlust en verlaagt je herstel — maar het is niet altijd een knop waar je vrij aan kunt draaien. Waar het wel kan helpt een vast tijdstip van naar bed gaan meer dan een uur extra in het weekend.`,
+          : `${kort} van de ${slaap.length} nachten onder de zeven uur. Kort slapen verhoogt je eetlust en verlaagt je herstel — maar het is niet altijd een knop waar je vrij aan kunt draaien. Waar het wel kan helpt een vast tijdstip van naar bed gaan meer dan een uur extra in het weekend.`) +
+        (reeks.gemeten ? ' Gemeten door je band.' : '') +
+        (reeks.overstap ? ` ${reeks.overstap}` : ''),
     })
   }
 

@@ -1,7 +1,7 @@
 # Mijn gezondheid
 
 Persoonlijke gezondheidsapp van Irving: gewicht en lichaamssamenstelling (overgetypt
-van een Fitdays-weegschaal), eten en drinken, verbranding, slaap, water, training en
+van een Fitdays-weegschaal), eten en drinken, verbranding, slaap (geplakt uit Mi Fitness), water, training en
 context. React + Vite + TypeScript, als PWA op GitHub Pages.
 
 - Live: https://irvingliesdek.github.io/my-health-app/
@@ -24,7 +24,7 @@ commitberichten en antwoorden.
   ook de cachenaam van de service worker. Zonder ophoging kan Irving niet zien of hij
   de nieuwe versie heeft.
 - **Voor elke commit:** `npx tsc --noEmit`, `npm run build`, `npm run test-import`,
-  `npm run test-race`, `npm run test-items`, `npm run test-firebase`, `npm run test-fitdays`, `npm run test-vocht`, `npm run test-weekrapport`, `npm run test-weekend`. De deploy-workflow
+  `npm run test-race`, `npm run test-items`, `npm run test-firebase`, `npm run test-fitdays`, `npm run test-vocht`, `npm run test-weekrapport`, `npm run test-weekend`, `npm run test-mifitness`. De deploy-workflow
   draait de typecheck en dezelfde tests ook, vóór de build. Faalt er een, dan
   stopt de deploy en blijft de vorige versie live. Draai ze toch zelf vooraf: een
   mislukte deploy betekent dat je wijziging niet live staat.
@@ -69,6 +69,9 @@ woorden of zonder.
 - `src/lib/insights.ts`: alle inzichten. `src/lib/predict.ts`: weegvoorspelling,
   `learnEffects`, `backtest`.
 - `src/lib/fitdays.ts`: herkent een geplakte Fitdays-weging (Live Text), `parseFitdays`.
+- `src/lib/mifitness.ts`: herkent een geplakte nacht uit Mi Fitness, `parseMiFitness`;
+  `metBand` en `zonderBand` zetten en wissen de meting. `src/lib/plakken.ts`: wat er na
+  "Plak uit klembord" gebeurt, gedeeld met Fitdays.
 - `src/lib/foods.ts`: itemlijst (`foodKey`, `herstelSleutels`, `hernoemItem`).
 - `src/sw-template.js`: service worker. `vite.config.ts` stempelt bij elke build de
   versie uit `package.json` erin (`__APP_VERSION__`), ook in de versiebadge bovenin.
@@ -108,6 +111,15 @@ woorden of zonder.
   `waterGoalMl`. Vocht is water plus drankjes zonder alcohol (`vochtMl` in derive.ts,
   de enige plek waar vocht wordt opgeteld) tegen `fluidGoalMl`. Alcohol (`isAlcohol`,
   `alcoholDag`) telt niet als vocht; een ingevuld `alcohol` wint van de naam.
+- **Gemeten slaap en tijd in bed zijn twee dingen.** `sleep.source === 'band'` betekent dat
+  `hours` echte slaap is; anders is het tijd in bed, en die is altijd langer. Middel ze
+  niet door elkaar: gebruik `slaapReeks`/`slaapSoorten`, en toon de vermelding `overstap`.
+  Hetzelfde geldt voor `asleep` (in slaap) en `bedtime` (naar bed).
+- **De bandscore (`score`, 0-100) en het oude eigen cijfer (`quality`, 1-5) nooit mengen of
+  omrekenen.** De score telt de slaapduur vermoedelijk zelf al mee, dus "bij hoge scores
+  slaap je langer" is geen ontdekking. Diepe slaap alleen tonen, geen conclusies.
+- **De slaap van een dag is de nacht ervóór.** Wat je 's avonds at hoort dus bij de slaap
+  van de volgende dag (`laatEtenInzicht`).
 - **Dag-na-voetbal** (`naVoetbalDag`) is afgeleid uit gisteren, geen eigen vinkje.
   Een voetbaldag is het vinkje `context.football` óf een gelogde workout van het type
   zaalvoetbal of training. Voetbal en

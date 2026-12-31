@@ -1,4 +1,4 @@
-import type { DayEntry, ISODate, Profile, Settings } from '../types'
+import type { DayEntry, ISODate, Profile, Settings, Sleep } from '../types'
 import { herstelSleutels, mergeFoods, seedFoods, type FoodItem } from './foods'
 import { defaultProfile, defaultSettings, normalizeDay } from '../types'
 
@@ -96,6 +96,18 @@ export async function exportAll() {
 }
 
 /**
+ * `hours` en `source` horen bij elkaar. Los samengevoegd kon een oude tijd in bed
+ * de stempel 'gemeten door de band' krijgen, of een meting een andere duur. Heeft
+ * precies één van de twee kanten een gemeten duur, dan blijft die meting heel:
+ * hij is preciezer dan een duur van elders, ook als dat bestand nieuwer is.
+ */
+function mergeSleep(mijn: Sleep, samen: Sleep, binnen: Sleep): Sleep {
+  const gemeten = (s: Sleep) => s.source === 'band' && s.hours != null
+  if (gemeten(mijn) === gemeten(binnen)) return samen
+  return { ...samen, hours: gemeten(mijn) ? mijn.hours : binnen.hours, source: 'band' }
+}
+
+/**
  * Voegt een binnenkomende dag samen met wat er al staat.
  *
  * Twee regels, in deze volgorde:
@@ -145,7 +157,7 @@ export function mergeDay(mine: DayEntry | undefined, incoming: DayEntry): DayEnt
   return {
     ...mine,
     ...teNemen(mine, incoming),
-    sleep: { ...mine.sleep, ...teNemen(mine.sleep, incoming.sleep) },
+    sleep: mergeSleep(mine.sleep, { ...mine.sleep, ...teNemen(mine.sleep, incoming.sleep) }, incoming.sleep),
     body: { ...mine.body, ...teNemen(mine.body, incoming.body) },
     context: { ...mine.context, ...teNemen(mine.context, incoming.context) },
     meals: byId(mine.meals, incoming.meals),

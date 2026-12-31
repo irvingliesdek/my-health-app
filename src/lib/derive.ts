@@ -232,6 +232,10 @@ export function balance(day: DayEntry): number | null {
   return inn - out
 }
 
+/**
+ * Een ingevulde duur gaat voor op naar bed en opgestaan: de band meet echte
+ * slaap, terwijl die twee tijden alleen zeggen hoe lang je in bed lag.
+ */
 export function sleepHours(day: DayEntry): number | undefined {
   if (day.sleep.hours != null) return day.sleep.hours
   const { bedtime, wake } = day.sleep
@@ -241,6 +245,60 @@ export function sleepHours(day: DayEntry): number | undefined {
   let mins = wh * 60 + wm - (bh * 60 + bm)
   if (mins <= 0) mins += 24 * 60
   return Math.round((mins / 60) * 10) / 10
+}
+
+/** De duur van deze nacht komt van de band (echte slaap), niet uit je tijden in bed. */
+export const duurGemeten = (day: DayEntry): boolean =>
+  day.sleep.source === 'band' && day.sleep.hours != null
+
+/** Datum als 31-12-2026, voor in een lopende tekst. */
+export const korteDatum = (date: ISODate) => date.split('-').reverse().join('-')
+
+export type SlaapSoorten = {
+  /** nachten met een door de band gemeten duur */
+  band: DayEntry[]
+  /** nachten met een andere duur: tijd in bed, of geïmporteerd */
+  bed: DayEntry[]
+  /** alleen gevuld als deze dagen beide soorten bevatten */
+  overstap: string | null
+}
+
+/**
+ * Splitst nachten in gemeten slaap en tijd in bed. Tijd in bed is altijd langer
+ * dan echte slaap. Middel je ze door elkaar, dan lijkt je slaap te dalen op de
+ * dag dat de band erbij kwam, terwijl er niets veranderde.
+ */
+export function slaapSoorten(days: DayEntry[]): SlaapSoorten {
+  const metDuur = days.filter((d) => sleepHours(d) != null)
+  const band = metDuur.filter(duurGemeten)
+  const bed = metDuur.filter((d) => !duurGemeten(d))
+  const gem = (ds: DayEntry[]) => nl(ds.reduce((s, d) => s + sleepHours(d)!, 0) / ds.length, 1)
+  const n = (ds: DayEntry[]) => `${ds.length} ${ds.length === 1 ? 'nacht' : 'nachten'}`
+  return {
+    band,
+    bed,
+    overstap:
+      band.length && bed.length
+        ? `Eerste bandnacht: ${korteDatum(band[0].date)}. De band mat gemiddeld ${gem(band)} uur echte slaap (${n(band)}); ` +
+          `de andere ${n(bed)} geven tijd in bed, gemiddeld ${gem(bed)} uur. Tijd in bed is altijd langer, ` +
+          'dus dat verschil zegt niet dat je korter bent gaan slapen.'
+        : null,
+  }
+}
+
+/**
+ * De nachten om een uitspraak over slaapduur op te baseren: altijd één soort.
+ * Bandnachten zodra er genoeg zijn, anders de tijd in bed. Null als geen van
+ * beide genoeg nachten heeft.
+ */
+export function slaapReeks(
+  days: DayEntry[],
+  minimaal: number,
+): { nachten: DayEntry[]; gemeten: boolean; overstap: string | null } | null {
+  const { band, bed, overstap } = slaapSoorten(days)
+  if (band.length >= minimaal) return { nachten: band, gemeten: true, overstap }
+  if (bed.length >= minimaal) return { nachten: bed, gemeten: false, overstap }
+  return null
 }
 
 /**
@@ -459,7 +517,8 @@ export const zelfGelogd = (d: DayEntry) =>
   d.waterMl != null ||
   d.restingKcal != null ||
   d.sleep.bedtime != null ||
-  d.sleep.hours != null
+  d.sleep.hours != null ||
+  d.sleep.score != null
 
 /**
  * De periode waarin je daadwerkelijk logt, gerekend vanaf de eerste dag dat je
