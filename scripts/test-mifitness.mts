@@ -196,6 +196,19 @@ for (const [wat, onder] of [
   eis('het bereik geeft uitsluitsel: gevuld, dus geen waarschuwing', u.waarden.wake === '07:13' && u.waarschuwingen.length === 0, u)
 }
 
+// ---------------------------------------------------------------- echte vorm
+// De volgorde en de losse tekens zoals Live Text ze op de iPhone gaf: "D W M" over
+// drie regels, de datum met een streepje erachter, duur en inslaaptijd op één regel.
+// De waarden zijn verzonnen.
+{
+  const u = parseMiFitness(
+    "09:41:\n100'\nSleep\n01/05/2027-\n:\nD\nW\nM\nGood\nHigher than 64% of peers\n78\n7 hrs 12 mins 23:48\nTime ›\nFell asleep >\n3 reps\nWake-ups ›\n96%\nSleep efficiency ›\n27%\nDeep sleep ›\nOptimal sleep quality last night, with all metrics normal More ›\nSleep O\n7 hrs 12 mins\nSource:\nXiaomi Smart Band 11 Active\nDeep\nLight\nREM\n) Wake-ups\n23:48\nFell asleep\n07:17\nWoke up",
+  )
+  const verwacht: BandWaarden = { hours: 7.2, asleep: '23:48', wake: '07:17', score: 78, deepPct: 27, awakenings: 3 }
+  eis('vorm van de iPhone: alle zes velden en de datum', gelijk(u.waarden, verwacht) && u.datum === '2027-01-05', u)
+  eis('vorm van de iPhone: geen waarschuwingen, niets gemist', u.waarschuwingen.length === 0 && u.nietGevonden.length === 0, u)
+}
+
 // ---------------------------------------------------------------- aanvullen
 {
   const een = parseMiFitness(tekst(perKaartje()))
@@ -265,6 +278,13 @@ eis('oud cijfer blijft staan', nacht.sleep.quality === 4)
 {
   const w = zonderBand(nacht.sleep)
   eis('meting wissen: tijden en cijfer blijven, de duur rekent weer', !heeftBand(w) && sleepHours(dag('2026-12-31', w)) === 7.5 && w.quality === 4, w)
+  const fout = zonderBand(metBand({}, metWake))
+  eis('meting wissen zonder oude bedtijd: ook opgestaan weg, niets blijft over', Object.keys(fout).length === 0, fout)
+  const cijfer = zonderBand(metBand({ quality: 4 }, metWake))
+  eis('meting wissen zonder oude bedtijd: het oude cijfer blijft', JSON.stringify(cijfer) === '{"quality":4}', cijfer)
+  eis('meting wissen met oude bedtijd: opgestaan blijft', w.bedtime === '23:50' && w.wake === '07:20', w)
+  const vast = zonderBand({ hours: 8, wake: '07:20', score: 77 })
+  eis('meting wissen: een duur die niet van de band komt blijft', JSON.stringify(vast) === '{"hours":8}', vast)
   eis('alleen een score maakt een oude duur niet gemeten', !duurGemeten(dag('2026-12-31', metBand({ hours: 8 }, { score: 77 }))))
 }
 await putDay(nacht)

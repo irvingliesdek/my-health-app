@@ -115,6 +115,9 @@ woorden of zonder.
   `hours` echte slaap is; anders is het tijd in bed, en die is altijd langer. Middel ze
   niet door elkaar: gebruik `slaapReeks`/`slaapSoorten`, en toon de vermelding `overstap`.
   Hetzelfde geldt voor `asleep` (in slaap) en `bedtime` (naar bed).
+- **Slaap heeft geen invoervelden meer** (sinds 1.32.0): alles komt uit Mi Fitness. `bedtime`
+  bestaat alleen nog op oude dagen en wordt daar alleen-lezen getoond; laat het in types,
+  back-up en sync staan. `zonderBand` wist `wake` mee, behalve naast een oude `bedtime`.
 - **De bandscore (`score`, 0-100) en het oude eigen cijfer (`quality`, 1-5) nooit mengen of
   omrekenen.** De score telt de slaapduur vermoedelijk zelf al mee, dus "bij hoge scores
   slaap je langer" is geen ontdekking. Diepe slaap alleen tonen, geen conclusies.

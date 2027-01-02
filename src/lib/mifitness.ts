@@ -463,11 +463,19 @@ export function plakHints(sleep: Sleep, twijfel: BandWaarschuwing[] = []): strin
   return hints.length ? [...hints, 'Een volgend screenshot vult aan en wist niets.'] : []
 }
 
-/** Wist de meting. Naar bed, Opgestaan en een oud eigen cijfer blijven staan. */
+/**
+ * Wist de meting. De opstaantijd gaat mee, want die komt ook uit Mi Fitness en is
+ * niet met de hand te verbeteren. Alleen naast een oude bedtijd blijft hij staan:
+ * dan hoort hij bij de tijden die vroeger zijn ingevuld. Een oud eigen cijfer blijft.
+ */
 export function zonderBand(sleep: Sleep): Sleep {
-  const { hours, source, asleep: _a, score: _s, deepPct: _d, awakenings: _w, ...rest } = sleep
-  // Een duur die niet van de band komt is geen meting en blijft.
-  return source === 'band' || hours == null ? rest : { ...rest, hours }
+  const { hours, source, wake, asleep: _a, score: _s, deepPct: _d, awakenings: _w, ...rest } = sleep
+  return {
+    ...rest,
+    ...(rest.bedtime && wake != null ? { wake } : {}),
+    // Een duur die niet van de band komt is geen meting en blijft.
+    ...(source !== 'band' && hours != null ? { hours } : {}),
+  }
 }
 
 /** Staat er iets van de band bij deze nacht? */

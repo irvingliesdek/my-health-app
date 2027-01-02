@@ -22,7 +22,7 @@ import {
   type Plakstand,
 } from '../lib/mifitness'
 import { naPlakken } from '../lib/plakken'
-import { AfgeleidChip, Card, NumberField, Scale, TimeField, Toggle } from '../components/inputs'
+import { AfgeleidChip, Card, NumberField, Scale, Toggle } from '../components/inputs'
 import {
   balance,
   burned,
@@ -48,7 +48,7 @@ import {
   nowTime,
   nl,
   signed,
-  sleepHours,
+  tijdInBed,
   todayISO,
   trendDelta,
   vochtMl,
@@ -354,19 +354,7 @@ export default function Today({ day, days, profile, onSave, onFoodsChanged, onDe
 
       <Card title="Slaap">
         <NachtPlakken day={day} onSave={(sleep) => patch({ sleep })} />
-        <div className="fields">
-          <TimeField
-            label="Naar bed"
-            value={day.sleep.bedtime}
-            onChange={(v) => patch({ sleep: { ...day.sleep, bedtime: v } })}
-          />
-          <TimeField
-            label="Opgestaan"
-            value={day.sleep.wake}
-            onChange={(v) => patch({ sleep: { ...day.sleep, wake: v } })}
-          />
-        </div>
-        <SlaapUitleg day={day} onWis={() => patch({ sleep: zonderBand(day.sleep) })} />
+        <SlaapVakjes day={day} onWis={() => patch({ sleep: zonderBand(day.sleep) })} />
       </Card>
 
       <FoodCard
@@ -1390,8 +1378,7 @@ function PlakInvoer<U extends { waarden: object }>(props: {
 
 /**
  * Een nacht uit Mi Fitness plakken. Anders dan bij de weging eerst tonen en dan
- * pas opslaan: de slaapscore en het inslaapmoment hebben geen eigen invoerveld
- * waar je een fout meteen ziet. De datum wordt vergeleken met de dag die nu open
+ * pas opslaan: er zijn geen invoervelden waarin je een fout achteraf verbetert. De datum wordt vergeleken met de dag die nu open
  * staat, dus blader je met de uitslag in beeld naar de goede dag, dan klopt hij.
  *
  * Het slaapscherm past niet op één screenshot. Een tweede plakbeurt vult daarom de
@@ -1532,18 +1519,38 @@ function BotsingLijst({ kop, lijst }: { kop: string; lijst: Botsing[] }) {
   )
 }
 
-/** Wat de band mat, en waar de slaapduur vandaan komt. */
-function SlaapUitleg({ day, onWis }: { day: DayEntry; onWis: () => void }) {
-  const { score, deepPct, awakenings, asleep, hours } = day.sleep
+/**
+ * De nacht, alleen-lezen. Alles komt uit Mi Fitness. Oude dagen zonder band houden
+ * de tijden die toen met de hand zijn ingevuld: Naar bed, Opgestaan en In bed.
+ */
+function SlaapVakjes({ day, onWis }: { day: DayEntry; onWis: () => void }) {
+  const { score, deepPct, awakenings, asleep, wake, bedtime, hours } = day.sleep
+  const band = heeftBand(day.sleep)
   const gemeten = duurGemeten(day)
-  const duur = sleepHours(day)
-  const vakjes: [string, string, string][] = [
-    ...(gemeten ? [['Geslapen', duurTekst(hours!).replace(' uur', 'u').replace(' min', 'm'), ''] as [string, string, string]] : []),
-    ...(score != null ? [['Slaapscore', String(score), 'van 100'] as [string, string, string]] : []),
-    ...(asleep != null ? [['In slaap', asleep, ''] as [string, string, string]] : []),
-    ...(awakenings != null ? [['Wakker', String(awakenings), 'keer'] as [string, string, string]] : []),
-    ...(deepPct != null ? [['Diepe slaap', String(deepPct).replace('.', ','), '%'] as [string, string, string]] : []),
+  const kort = (uren: number) => duurTekst(uren).replace(' uur', 'u').replace(' min', 'm')
+  const inBed = tijdInBed(day.sleep)
+  // Met een inslaaptijd van de band zegt een oude bedtijd niets extra's meer.
+  const oudeTijd = asleep == null ? bedtime : undefined
+  const alles: [string, string | undefined, string?][] = [
+    ['Geslapen', gemeten ? kort(hours!) : undefined],
+    ['Naar bed', oudeTijd],
+    ['In slaap', asleep],
+    ['Opgestaan', wake],
+    ['In bed', !gemeten && oudeTijd && inBed != null ? kort(inBed) : undefined],
+    ['Slaapscore', score != null ? String(score) : undefined, 'van 100'],
+    ['Diepe slaap', deepPct != null ? String(deepPct).replace('.', ',') : undefined, '%'],
+    ['Wakker', awakenings != null ? String(awakenings) : undefined, 'keer'],
   ]
+  const vakjes = alles.filter(([, v]) => v)
+  const uitleg = gemeten
+    ? null
+    : hours != null
+      ? `Slaapduur: ${fmt(hours, 1, 'uur')}, niet door je band gemeten.`
+      : vakjes.length === 0
+        ? 'Plak de nacht uit Mi Fitness.'
+        : !band
+          ? 'Eerder met de hand ingevuld, niet door je band gemeten.'
+          : null
   return (
     <>
       {vakjes.length > 0 && (
@@ -1559,35 +1566,20 @@ function SlaapUitleg({ day, onWis }: { day: DayEntry; onWis: () => void }) {
           ))}
         </div>
       )}
-      <p className="note" style={{ marginTop: 8 }}>
-        {gemeten ? (
-          <>
-            De slaapduur is gemeten door je band. Naar bed en Opgestaan aanpassen verandert hem daarom
-            niet: die tijden zeggen hoe lang je in bed lag. Wis je de meting, dan rekent de app weer met
-            die twee tijden.
-          </>
-        ) : hours != null ? (
-          <>
-            Slaapduur: {fmt(hours, 1, 'uur')}, als vaste duur ingevuld of geïmporteerd. Naar bed en
-            Opgestaan veranderen die niet.
-          </>
-        ) : duur == null ? (
-          <>
-            Nog geen slaapduur. Plak de nacht uit Mi Fitness voor de gemeten slaap, of vul Naar bed en
-            Opgestaan in voor je tijd in bed.
-          </>
-        ) : (
-          <>
-            Slaapduur: {fmt(duur, 1, 'uur')} — tijd in bed, berekend uit je bedtijd en het tijdstip
-            waarop je opstond. Plak je de nacht uit Mi Fitness, dan komt hier de gemeten slaap.
-          </>
-        )}
-      </p>
-      {heeftBand(day.sleep) && (
+      {uitleg && (
+        <p className="note" style={{ marginTop: 8 }}>
+          {uitleg}
+        </p>
+      )}
+      {band && (
         <button
           className="btn ghost"
+          style={{ marginTop: 8 }}
           onClick={() => {
-            if (confirm('Bandmeting van deze nacht wissen? Naar bed en Opgestaan blijven staan.')) onWis()
+            const rest = bedtime
+              ? 'De oude tijden Naar bed en Opgestaan blijven staan.'
+              : 'Ook Opgestaan verdwijnt. Je kunt de nacht daarna opnieuw plakken.'
+            if (confirm(`Bandmeting van deze nacht wissen? ${rest}`)) onWis()
           }}
         >
           Bandmeting wissen

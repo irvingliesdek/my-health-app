@@ -1692,9 +1692,50 @@ textarea {
   padding-left: 18px;
 }
 
-/* Drie naast elkaar op een telefoon: het zijn korte waarden. */
+/* Altijd drie per rij en alle rijen even hoog. Minder zijruimte dan een gewoon
+   vakje, anders breekt "Diepe slaap" op een telefoon af. */
 .nacht-grid {
-  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 8px;
+}
+
+.nacht-grid .stat {
+  padding: 10px 8px;
+}
+
+.nacht-grid .k,
+.nacht-grid .v {
+  white-space: nowrap;
+}
+
+.nacht-grid .k {
+  letter-spacing: 0.02em;
+}
+
+/* De smalste telefoons, of een iPhone met vergrote weergave. */
+@media (max-width: 359px) {
+  .nacht-grid {
+    gap: 6px;
+  }
+
+  .nacht-grid .stat {
+    padding: 10px 6px;
+  }
+
+  .nacht-grid .k {
+    font-size: 9.5px;
+    letter-spacing: 0;
+  }
+
+  .nacht-grid .v {
+    font-size: 16px;
+  }
+
+  .nacht-grid .v small {
+    font-size: 10px;
+    margin-left: 2px;
+  }
 }
 
 /* ---------- weekrapport ---------- */

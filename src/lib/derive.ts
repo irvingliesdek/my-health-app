@@ -1,4 +1,4 @@
-import type { DayEntry, ISODate, Profile } from '../types'
+import type { DayEntry, ISODate, Profile, Sleep } from '../types'
 
 export const todayISO = (): ISODate => toISO(new Date())
 
@@ -232,19 +232,24 @@ export function balance(day: DayEntry): number | null {
   return inn - out
 }
 
-/**
- * Een ingevulde duur gaat voor op naar bed en opgestaan: de band meet echte
- * slaap, terwijl die twee tijden alleen zeggen hoe lang je in bed lag.
- */
-export function sleepHours(day: DayEntry): number | undefined {
-  if (day.sleep.hours != null) return day.sleep.hours
-  const { bedtime, wake } = day.sleep
+/** Uren tussen de oude, met de hand ingevulde tijden Naar bed en Opgestaan, op de minuut. */
+export function tijdInBed({ bedtime, wake }: Sleep): number | undefined {
   if (!bedtime || !wake) return undefined
   const [bh, bm] = bedtime.split(':').map(Number)
   const [wh, wm] = wake.split(':').map(Number)
   let mins = wh * 60 + wm - (bh * 60 + bm)
   if (mins <= 0) mins += 24 * 60
-  return Math.round((mins / 60) * 10) / 10
+  return mins / 60
+}
+
+/**
+ * Een vaste duur gaat voor op naar bed en opgestaan: de band meet echte
+ * slaap, terwijl die twee tijden alleen zeggen hoe lang je in bed lag.
+ */
+export function sleepHours(day: DayEntry): number | undefined {
+  if (day.sleep.hours != null) return day.sleep.hours
+  const inBed = tijdInBed(day.sleep)
+  return inBed == null ? undefined : Math.round(inBed * 10) / 10
 }
 
 /** De duur van deze nacht komt van de band (echte slaap), niet uit je tijden in bed. */
